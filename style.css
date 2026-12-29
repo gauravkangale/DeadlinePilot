@@ -680,6 +680,32 @@ dialog[open]{animation:sketchReveal .26s var(--ease)}
 .route-top,.route-bottom{left:-1px;right:-1px;height:50.1%;transform:scaleY(0)}
 .route-top{top:-1px;transform-origin:center top;border-top:0}
 .route-bottom{bottom:-1px;transform-origin:center bottom;border-bottom:0}
+/* Fine drafting-sheet details follow the closing panels, then a traced project stamp appears. */
+.route-pane{background-image:linear-gradient(to right,color-mix(in srgb,var(--line) 24%,transparent) 1px,transparent 1px),linear-gradient(to bottom,color-mix(in srgb,var(--line) 24%,transparent) 1px,transparent 1px);background-size:34px 34px}
+.route-left::after,.route-right::after,.route-top::after,.route-bottom::after{content:'';position:absolute;pointer-events:none;opacity:.58}
+.route-left::after,.route-right::after{top:0;bottom:0;width:10px;background:repeating-linear-gradient(to bottom,var(--line-strong) 0 1px,transparent 1px 8px)}
+.route-left::after{right:0}.route-right::after{left:0}
+.route-top::after,.route-bottom::after{left:0;right:0;height:10px;background:repeating-linear-gradient(to right,var(--line-strong) 0 1px,transparent 1px 8px)}
+.route-top::after{bottom:0}.route-bottom::after{top:0}
+.route-detail{position:absolute;inset:0;display:grid;place-items:center;opacity:0;pointer-events:none}
+.route-registration{position:absolute;inset:clamp(13px,3vw,42px);border:1px solid var(--line);background:linear-gradient(90deg,transparent 49.95%,var(--line) 50%,transparent 50.05%),linear-gradient(transparent 49.95%,var(--line) 50%,transparent 50.05%)}
+.route-registration i{position:absolute;width:19px;height:19px;border-color:var(--text);border-style:solid;border-width:0}
+.route-registration i:nth-child(1){left:-1px;top:-1px;border-left-width:1px;border-top-width:1px}
+.route-registration i:nth-child(2){right:-1px;top:-1px;border-right-width:1px;border-top-width:1px}
+.route-registration i:nth-child(3){left:-1px;bottom:-1px;border-left-width:1px;border-bottom-width:1px}
+.route-registration i:nth-child(4){right:-1px;bottom:-1px;border-right-width:1px;border-bottom-width:1px}
+.route-stamp{position:relative;background:var(--surface);border:1px solid var(--line-strong);width:min(292px,80vw);padding:18px 20px;display:grid;justify-items:center;gap:10px;text-align:center;font:10px/1.2 var(--mono);color:var(--muted)}
+.route-stamp::before,.route-stamp::after{content:'+';position:absolute;top:-7px;font:12px var(--mono);color:var(--accent);background:var(--surface)}
+.route-stamp::before{left:-4px}.route-stamp::after{right:-4px}
+.route-stamp-kicker{font-size:9px;letter-spacing:.12em}
+.route-stamp-mark{width:76px;height:76px;display:grid;place-items:center;border:1px dashed var(--line);position:relative}
+.route-stamp-mark::before,.route-stamp-mark::after{content:'';width:5px;height:5px;position:absolute;background:var(--accent)}
+.route-stamp-mark::before{left:-3px;top:-3px}.route-stamp-mark::after{right:-3px;bottom:-3px}
+.route-stamp-mark svg{width:57px;height:57px;fill:none;stroke:var(--text);stroke-width:1.1;stroke-linejoin:miter}
+.route-stamp-mark path{stroke-dasharray:100;stroke-dashoffset:100}
+.route-stamp strong{font:670 17px/1 -apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;letter-spacing:-.045em;color:var(--text)}
+.route-stamp-target{border-top:1px dashed var(--line);padding-top:9px;width:100%;color:var(--accent);font-size:10px;overflow-wrap:anywhere}
+
 .footer-cell .footer-cta[data-footer-view]{display:flex;align-items:center;justify-content:space-between;align-self:flex-start;gap:0;background:var(--accent);color:var(--on-accent);font:11px/1.3 var(--mono);text-transform:uppercase;min-height:40px;padding:0;border:1px solid var(--accent);position:relative;isolation:isolate;overflow:hidden;margin-top:auto}
 /* Same vertical label roll and restrained dark hover as the Schedule navigation. */
 .footer-cta-text{display:flex;align-items:center;padding:12px}

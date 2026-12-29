@@ -408,15 +408,26 @@ function showTimelineTip(e,ev){const tip=$('tl-tip');tip.replaceChildren(el('spa
 let routeBusy=false;
 const routeCurtain=el('div',undefined,'route-curtain');routeCurtain.setAttribute('aria-hidden','true');routeCurtain.hidden=true;
 for(const side of ['left','right','top','bottom'])routeCurtain.append(el('span',undefined,'route-pane route-'+side));
+const routeDetail=el('div',undefined,'route-detail');
+routeDetail.innerHTML='<div class="route-registration"><i></i><i></i><i></i><i></i></div><div class="route-stamp"><span class="route-stamp-kicker">DP / NAVIGATION</span><div class="route-stamp-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="100" d="M12 2 22 8v9l-10 5L2 17V8Zm0 0v10m10-4-10 6L2 8m10 6v8M7 5l10 6v6"/></svg></div><strong>DEADLINEPILOT</strong><span class="route-stamp-target"></span></div>';
+routeCurtain.append(routeDetail);
 document.body.append(routeCurtain);
-async function routeTransition(change,after=null){
+async function routeTransition(change,after=null,destination='WORKSPACE'){
  if(routeBusy)return;hideTimeWheel();
  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate){change();after?.();return}
- routeBusy=true;routeCurtain.hidden=false;const panes=[...routeCurtain.children];
- const animate=(close)=>Promise.all(panes.map((pane,i)=>{const scale=i<2?'scaleX':'scaleY',from=close?0:1,to=close?1:0;return pane.animate([{transform:scale+'('+from+')'},{transform:scale+'('+to+')'}],{duration:close?720:760,easing:close?'cubic-bezier(.67,0,.25,1)':'cubic-bezier(.22,.76,.28,1)',fill:'forwards'}).finished}));
- try{await animate(true);change();await animate(false)}finally{for(const pane of panes)for(const a of pane.getAnimations())a.cancel();routeCurtain.hidden=true;routeBusy=false;after?.()}
+ routeBusy=true;routeCurtain.hidden=false;const panes=[...routeCurtain.querySelectorAll('.route-pane')];
+ routeDetail.querySelector('.route-stamp-target').textContent=destination;
+ const animate=(close)=>{
+  const duration=close?720:760;
+  const sweep=panes.map((pane,i)=>{const scale=i<2?'scaleX':'scaleY',from=close?0:1,to=close?1:0;return pane.animate([{transform:scale+'('+from+')'},{transform:scale+'('+to+')'}],{duration,easing:close?'cubic-bezier(.67,0,.25,1)':'cubic-bezier(.22,.76,.28,1)',fill:'forwards'}).finished});
+  const detail=routeDetail.animate(close?[{opacity:0,offset:0},{opacity:0,offset:.48},{opacity:1,offset:.86},{opacity:1,offset:1}]:[{opacity:1,offset:0},{opacity:0,offset:.29},{opacity:0,offset:1}],{duration,easing:'linear',fill:'forwards'});
+  const mark=routeDetail.querySelector('svg path');
+  const trace=mark.animate(close?[{strokeDashoffset:100,offset:0},{strokeDashoffset:100,offset:.28},{strokeDashoffset:0,offset:.92},{strokeDashoffset:0,offset:1}]:[{strokeDashoffset:0},{strokeDashoffset:0}],{duration,easing:'ease-out',fill:'forwards'});
+  return Promise.all([...sweep,detail.finished,trace.finished]);
+ };
+ try{await animate(true);change();await animate(false)}finally{for(const node of [routeCurtain,...routeCurtain.querySelectorAll('*')])for(const a of node.getAnimations())a.cancel();routeCurtain.hidden=true;routeBusy=false;after?.()}
 }
-for(const b of document.querySelectorAll('[data-footer-view]'))b.addEventListener('click',()=>routeTransition(()=>{setView(b.dataset.footerView);window.scrollTo({top:0,behavior:'instant'})}));
+for(const b of document.querySelectorAll('[data-footer-view]'))b.addEventListener('click',()=>routeTransition(()=>{setView(b.dataset.footerView);window.scrollTo({top:0,behavior:'instant'})},null,b.classList.contains('footer-cta')?'OPEN WORKSPACE':b.textContent.trim().toUpperCase()));
 $('footer-workspace').addEventListener('click',()=>routeTransition(()=>{},openWorkspace));
 // Activate external links when the sheet has closed, not after exposing the old page.
 const replayingFooterLinks=new WeakSet();
@@ -424,7 +435,7 @@ for(const link of document.querySelectorAll('.site-footer a[href]')){
  link.addEventListener('click',e=>{
   if(replayingFooterLinks.has(link)||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   e.preventDefault();if(routeBusy)return;
-  routeTransition(()=>{replayingFooterLinks.add(link);try{link.click()}finally{replayingFooterLinks.delete(link)}});
+  routeTransition(()=>{replayingFooterLinks.add(link);try{link.click()}finally{replayingFooterLinks.delete(link)}},null,link.protocol==='mailto:'?'CONTACT':link.textContent.replace('↗','').trim().toUpperCase());
  });
 }
 
