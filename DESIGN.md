@@ -55,3 +55,5 @@ Quick Capture now defaults start to the current local minute and end to one minu
 The heading date is removed in favor of a larger live header clock. Every day/month/year/hour/minute segment supports direct scrolling and shows a raised, perspective-rendered value wheel with nearby selectable values; the end lower bound and calendar icon remain intact.
 
 The floating wheel has been replaced by a transparent cylindrical reel clipped to each existing date/time segment, with no overlay or browser tooltip. The drawing cursor now follows a short tapered, fading curved path based on actual pointer samples rather than a straight tether.
+
+The inline date/time reel can now expand vertically to reveal adjacent values without any opaque overlay or width change. The footer uses an architectural grid, real product navigation, public creator links verified on grvua.me, an explicitly non-sending demo newsletter, and a large cursor-ink wordmark.
