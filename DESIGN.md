@@ -28,3 +28,6 @@ All seven GitHub READMEs opened in Chrome. The linked live sites were opened as 
 
 ## Heron-inspired experiment
 The interactive planner checkpoint is retained on `checkpoint/weekly-planner`. On `experiment/heron-ui`, the design uses a locally generated paper grain, architectural frame and hairline grid, monochrome typography, orange signals, a spring-damped square drafting cursor with coordinate guides on the week canvas, stepped pixel hover transitions, and rolling navigation labels. The reference was inspected live in Chrome: the homepage cursor, navigation menu hover, ruled canvas and animated geometric panels. The separate dashboard page did not load in that browser. Original design elements and code replace the reference's assets; all planner functionality is preserved. Reduced-motion users and text-entry controls use their native cursor.
+
+## Field notes refinement
+Added a live, clickable next-event briefing with a local clock and countdown, measured daily timed-load bars and weekly booked duration, high-priority indicators, and optional location and notes, editable and searchable in the same local event store. No placeholder activity was introduced. The slash key focuses agenda search; motion remains optional. The initial Heron commit remains in history.

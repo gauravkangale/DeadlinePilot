@@ -433,3 +433,43 @@ dialog[open]{animation:sketchReveal .26s var(--ease)}
  footer{font-size:9px;padding:10px 12px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Field notes: live next-event briefing and a measured seven-day load. */
+.field-notes{padding:19px 23px 17px;border-top:1px dashed var(--line);background:transparent}
+.field-header,.field-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font:10px/1.4 var(--mono);letter-spacing:.025em}
+.live-indicator{display:flex;align-items:center;gap:6px}
+.live-indicator::before{content:'';width:6px;height:6px;background:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.field-notes h3{margin:12px 0 10px;font-size:17px;font-weight:650;letter-spacing:-.035em}
+.focus-card{position:relative;text-align:left;display:grid;gap:8px;align-content:start;width:100%;padding:15px 36px 15px 13px;border:1px solid var(--line);background:transparent;overflow:hidden;min-height:108px;transition:background .16s,border-color .16s}
+.focus-card::before{content:'';position:absolute;top:0;left:0;height:100%;width:2px;background:var(--accent);transform:scaleY(0);transform-origin:top;transition:transform .25s var(--ease)}
+.focus-card:hover:not(:disabled)::before,.focus-card:focus-visible::before{transform:scaleY(1)}
+.focus-card:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}
+.focus-card strong{font-size:18px;font-weight:650;letter-spacing:-.04em;line-height:1.15;overflow-wrap:anywhere}
+.focus-caption,.focus-card #next-timing,.focus-countdown{font:10px/1.45 var(--mono);color:var(--muted);text-transform:uppercase}
+.focus-caption,.focus-countdown{color:var(--accent)}
+.focus-countdown{font-size:17px;font-weight:600;letter-spacing:-.015em}
+.focus-arrow{position:absolute;right:13px;top:11px;font:19px var(--mono);color:var(--accent);transition:transform .22s var(--ease)}
+.focus-card:hover .focus-arrow{transform:translate(3px,-3px)}
+.focus-card.empty-focus{opacity:1;cursor:default}.focus-card.empty-focus .focus-arrow{display:none}
+.field-footer{border-top:1px dashed var(--line);margin-top:12px;padding-top:11px}
+#local-clock{font-variant-numeric:tabular-nums;color:var(--text)}
+.week-day{min-height:100px}
+.day-capacity{display:block;appearance:none;width:65%;height:3px;border:0;background:var(--line);color:var(--accent);margin:3px auto 0}
+.day-capacity::-webkit-progress-bar{background:var(--line)}
+.day-capacity::-webkit-progress-value{background:var(--accent)}
+.day-capacity::-moz-progress-bar{background:var(--accent)}
+.week-hours{margin-left:auto;color:var(--secondary);white-space:nowrap}
+.week-hours::before{content:'+';margin-right:6px;color:var(--accent)}
+.week-foot{gap:10px;flex-wrap:wrap}
+.search kbd{display:inline-block;color:var(--muted);font:10px var(--mono);border:1px solid var(--line);padding:1px 5px;margin-right:2px}
+.badge.high-priority{border-color:var(--accent);color:var(--accent)}
+.event-location{max-width:180px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-transform:none}
+#notes{display:block;width:100%;min-height:76px;resize:vertical;border:1px solid var(--line);border-radius:0;padding:10px 12px;background:var(--input);color:var(--text);font-family:inherit;font-size:13px;line-height:1.5}
+#notes:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dialog-detail strong{overflow-wrap:anywhere}
+.dialog-note{padding:12px 0;border-bottom:1px dashed var(--line)}
+.dialog-note span{font:11px var(--mono);text-transform:uppercase;color:var(--muted)}
+.dialog-note p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px;line-height:1.6}
+@media(max-width:1100px){.field-notes{padding-left:16px;padding-right:16px}}
+@media(max-width:810px){.field-notes{padding:15px 16px}.focus-card{min-height:93px}.week-day{min-height:87px}}
+@media(max-width:470px){.week-day{min-height:77px}.day-capacity{width:70%}.week-hours{margin-left:0}.field-notes{padding:12px}.focus-card strong{font-size:16px}}
