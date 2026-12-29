@@ -1,38 +1,48 @@
 # DeadlinePilot
 
-**Make time count.** A private personal planning agent built during Fly.io Hack-mas 2026. For students, makers, and open-source contributors who have more deadlines than available hours.
+**Make room for what comes next.** A privacy-first personal event workspace built during Fly.io Hack-mas 2026.
 
-DeadlinePilot turns estimates, due dates, priority, and an evening time budget into a concrete schedule. It reports work that cannot fit before its deadline instead of pretending everything can be completed. Cohere, via the Fly Sprites connector, provides advisory triage based only on the computed plan.
+[Open DeadlinePilot](https://grv-dp.web.app/) · [Design notes](DESIGN.md)
 
-## Quick start
+## Features
 
-Python 3.10+; no additional dependencies.
+- Quick capture: event name, start and optional end time, link, and location.
+- A scrollable weekly agenda and a layered 24-hour timeline with precise hover measurement.
+- Completion, deletion, and restoration history; overlapping events are allowed.
+- Inline date and time selection, scrollable 3D reels, live clock, and architectural micro-interactions.
+- Browser-local event storage, private JSON backup export, and validated additive backup import with duplicate detection.
+- Optional deterministic time planning for existing events with preparation estimates. No AI or external sync is needed to use the hosted workspace.
+
+## Run locally
+
+Python 3.10+, no extra Python dependencies. Node.js is used for JavaScript tests.
 
 ```sh
-python3 -m unittest -v
-python3 agent.py sample.json --hours 3 --days 21 --now 2026-12-29T16:00:00+05:30
 python3 server.py
 ```
 
-Open http://127.0.0.1:8080. Try the prefilled conflicting deadlines, adjust time budget, then regenerate. Enter unique task names and timezone-aware dates. Slots begin at 17:00 in the specified offset. The planner takes whole-hour work blocks and schedules earliest deadlines first, prioritizing higher priority when deadlines tie.
+Open http://127.0.0.1:8080 (or set `PORT` to choose another port).
 
-## Fly Sprites
-
-Deploy all source files into a Sprite directory. Configure its authenticated HTTP service to run `python3 server.py` with `HOST=0.0.0.0` and `PORT=8080`. Keep the default Sprite authentication; never expose the connector endpoint to unauthenticated users.
-
-Create and grant a Cohere connector only to this Sprite if you want optional AI recommendations. No API key is needed in files or environment variables. The program uses the Sprite gateway discovery command; the gateway owns the credential. The standard Cohere model `command-a-03-2025` is selected. It sends anonymized task numbers, allocation, conflict counts, and timing facts, not task titles. The UI displays local task-key mapping for readability. Model advice never changes the deterministic schedule. It is opt-in, uses a token cap and a server-side request throttle, and gracefully fails without disrupting planning.
+## Verification
 
 ```sh
-python3 agent.py sample.json --hours 3 --days 21 --now 2026-12-29T16:00:00+05:30 --explain
+python3 -m unittest -v
+node test_timeline.js
+node test_backup.js
+python3 firebase/test_planner.py
+python3 firebase/build.py
 ```
 
-## Demo
+The static build is generated in `firebase/public`, using the same interface and an offline JavaScript planner. The Python CLI remains available:
 
-1. Start with three sample deadlines. The shortfall is explicitly shown.
-2. Change available hours and generate a revised plan; the agenda and progress metrics update.
-3. Select Ask Cohere to get practical next steps through the authorized Sprite connector.
-4. See which work still needs a scope reduction or deadline extension. Nothing is silently rescheduled, and no messages or calendar edits are sent.
+```sh
+python3 agent.py sample.json --hours 3 --days 21 --now 2026-12-29T16:00:00+05:30
+```
 
-Security: same-origin JSON requests, bounded payloads, no file uploads or third-party frontend scripts, no credentials in code, no storage of user task details, readable reduced-motion mode, and no autonomous purchases or messaging. Keep the Sprite spend limit in place.
+The original authenticated Fly Sprites backend supports optional Cohere advisory triage through its explicitly authorized connector, separate from the static hosted interface.
+
+## Privacy
+
+The hosted site stores event records in the current browser only. Exported backups are private JSON files; importing is local, validates the file, and never replaces existing IDs. No third-party frontend scripts, cloud database, automatic sync, or API credentials are included in the static build.
 
 License: MIT.
