@@ -51,3 +51,5 @@ The shared page heading now uses original outlined architectural lettering, smal
 Timeline measurement: on fine-pointer hover, hourly and quarter-hour guides appear against the original horizontal lanes. A dashed crosshair and 24-hour minute readout track the pointer, including horizontal scrolling; leaving the chart restores the clean view.
 
 Quick Capture now defaults start to the current local minute and end to one minute later (strict chronology). The date and calendar icon still open the inline editor; hour and minute digits support vertical scrolling, touch dragging and keyboard arrows. The top bar displays the live local date and time.
+
+The heading date is removed in favor of a larger live header clock. Every day/month/year/hour/minute segment supports direct scrolling and shows a raised, perspective-rendered value wheel with nearby selectable values; the end lower bound and calendar icon remain intact.
