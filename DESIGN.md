@@ -31,3 +31,6 @@ The interactive planner checkpoint is retained on `checkpoint/weekly-planner`. O
 
 ## Field notes refinement
 Added a live, clickable next-event briefing with a local clock and countdown, measured daily timed-load bars and weekly booked duration, high-priority indicators, and optional location and notes, editable and searchable in the same local event store. No placeholder activity was introduced. The slash key focuses agenda search; motion remains optional. The initial Heron commit remains in history.
+
+## Ink reveal and available local workspace
+Ink-reveal animation traces an uneven, advancing edge across headings, reveals newly added event names and dialog headings, and respects reduced motion. The Local Workspace badge is now a keyboard-accessible open-workspace control with current record counts, history navigation, and a local JSON backup download. No authentication or network exposure was changed.
