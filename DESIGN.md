@@ -1,0 +1,27 @@
+# DeadlinePilot design notes
+
+## Direction
+A precise product interface: neutral monochrome surfaces and a single cobalt accent, system sans-serif, centered navigation and a two-pane layout. Quick capture sits on the left; the interactive week navigator and chronological agenda occupy the right. No invented metrics, gradients, unnecessary animation, external fonts or analytics.
+
+## Interaction
+- Select a date in the real week strip to filter the agenda; navigate weeks or return to today. Event detail dialogs show real timing, duration, priority and status. Overlap detection offers the next available time while preserving duration.
+- Overview counts link to real filters/history. Pressed state and semantic labels convey selection.
+- Compact fields expand to additional timing and event details. End and estimated duration are synchronized; conflicting events cannot be submitted.
+- Deliberate event/metric animations, hover states, pressed feedback, and dismissible notifications. Undo is available for completion and soft deletion; history retains the records. All motion respects reduced-motion preference.
+- Keyboard-visible focus, labelled actions and approximately 44px control targets. Use text as well as color for errors and status. Preserve event records when changing appearance.
+
+## Reference review
+- [Hallmark](https://github.com/nutlope/hallmark): remove generic ornamental eyebrow text and unnecessary containers; use careful hierarchy anchored to the user's real task.
+- [Cloudflare security audit skill](https://github.com/cloudflare/security-audit-skill): keep review scope explicit; inspect boundaries and verify locally. Existing CSP, request bounds, rate limiting, and sanitized links retained. A full formal security audit was not performed.
+- [Claude SEO](https://github.com/AgriciDaniel/claude-seo): semantic markup, performance and descriptive metadata. A personal organizer deliberately uses noindex; public discovery is not the goal.
+- [last30days](https://github.com/mvanhorn/last30days-skill): source-driven review and date-sensitive chronological filters, not fabricated evidence.
+- [Mika](https://github.com/wangzan101/Mika): local-first privacy and progressive disclosure as relevant interaction principles.
+- [Magpie](https://github.com/yetone/magpie): explicit control state and restrained local configuration; no provider or credentials added.
+- [claude-mem](https://github.com/thedotmack/claude-mem): persistent, reviewable history. This app remains browser-local and does not capture private agent sessions.
+- User-supplied UI/UX Pro Max guidance: accessibility, mobile-first responsive layout, interaction feedback, contrast, visible labels, progressive disclosure and reduced motion. The attached text was available; its optional search data and scripts were not installed, so the supplied guidance was applied directly.
+
+## Verification
+Test on the local test origin, not the user's existing events: new event, end time and duration, filters, complete/undo, delete/history, theme, browser persistence, and narrow viewport widths. No external dependency installation or upload.
+
+## Live reference review
+All seven GitHub READMEs opened in Chrome. The linked live sites were opened as well, including Hallmark, Cloudflare’s vulnerability-harness article, Claude SEO and its linked Skool community, Mika, Magpie, and Claude-Mem. Last30days and the Cloudflare skill had no separate product link in About. Tested Hallmark’s theme deal, draggable comparison, filtered gallery and modal navigation; Mika’s feature tab and video switch; Magpie’s stateful routing tabs; Claude SEO’s expandable FAQ; Cloudflare’s theme toggle; representative scroll, hover, and keyboard-focus behavior. These actually observed controls informed the week strip, selected states, conflict suggestion, modal details, disclosure, and restrained motion. This is a planner, not a copy of a landing page.
