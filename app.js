@@ -266,6 +266,10 @@ function timelineSegments(records,day){
  const lanes=[];for(const item of items){const lane=lanes.findIndex(until=>until<=item.from);item.lane=lane===-1?lanes.length:lane;lanes[item.lane]=Math.max(item.to,item.from+28)}
  return {items,lanes:Math.max(1,lanes.length)}
 }
+function timelineMinuteAt(clientX,left,width){
+ return width>0?Math.max(0,Math.min(1440,Math.round((clientX-left)/width*1440))):0;
+}
+function timelineMinuteLabel(minute){return String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0')}
 function timelineInspect(e){
  $('tl-inspect-label').textContent=e?((e.category||'Deadline')+' · '+(e.status==='completed'?'Completed':isOverdue(e)?'Overdue':'Scheduled')):'EVENT DETAILS';
  $('tl-inspect-title').textContent=e?e.title:'Hover or select an event';
@@ -295,6 +299,31 @@ function renderTimeline(){
 function hideTimelineTip(){const tip=$('tl-tip');if(tip)tip.hidden=true}
 function positionTimelineTip(ev){const tip=$('tl-tip');if(!tip||tip.hidden)return;const r=tip.getBoundingClientRect();const x=Math.max(8,Math.min(innerWidth-r.width-8,ev.clientX+18));const y=Math.max(8,Math.min(innerHeight-r.height-8,ev.clientY+18));tip.style.left=x+'px';tip.style.top=y+'px'}
 function showTimelineTip(e,ev){const tip=$('tl-tip');tip.replaceChildren(el('span',(e.category||'Deadline')+' · '+(e.status==='completed'?'Completed':'Scheduled'),'tl-tip-kicker'),el('strong',e.title),el('span',new Date(e.date).toLocaleDateString([], {month:'short',day:'numeric'})+' · '+rangeText(e)),el('span',eventEnd(e)>eventStart(e)?durationLabel(eventEnd(e)-eventStart(e)):'Single deadline'));if(e.location)tip.append(el('span',e.location));tip.hidden=false;positionTimelineTip(ev)}
+(function initTimelineProbe(){
+ const axis=document.querySelector('.tl-axis'),chart=$('tl-chart'),scroll=$('tl-scroll'),labels=document.querySelector('.tl-labels');
+ const guide=el('div',undefined,'tl-probe');guide.setAttribute('aria-hidden','true');guide.hidden=true;
+ const vertical=el('span',undefined,'tl-probe-v'),horizontal=el('span',undefined,'tl-probe-h'),badge=el('span',undefined,'tl-probe-label');
+ guide.append(vertical,horizontal,badge);axis.append(guide);
+ const fine=matchMedia('(hover:hover) and (pointer:fine)');let pointer=null;
+ function hide(){guide.hidden=true;axis.classList.remove('is-time-probing');pointer=null}
+ function draw(){
+  if(!pointer||!fine.matches||view!=='timeline')return hide();
+  const r=chart.getBoundingClientRect(),a=axis.getBoundingClientRect(),sc=scroll.getBoundingClientRect(),lb=labels.getBoundingClientRect();
+  const x=pointer.x,y=pointer.y,visibleLeft=Math.max(a.left,sc.left,lb.right),visibleRight=Math.min(a.right,sc.right),visibleTop=Math.max(a.top,sc.top),visibleBottom=Math.min(a.bottom,sc.bottom);
+  if(x<visibleLeft||x>visibleRight||y<visibleTop||y>visibleBottom||!r.width)return hide();
+  const minute=timelineMinuteAt(x,r.left,r.width);
+  guide.hidden=false;axis.classList.add('is-time-probing');badge.textContent=timelineMinuteLabel(minute);
+  const relX=x-a.left,relY=y-a.top;
+  vertical.style.left=relX+'px';horizontal.style.top=relY+'px';
+  const badgeWidth=badge.getBoundingClientRect().width,badgeHeight=badge.getBoundingClientRect().height;
+  badge.style.left=Math.max(visibleLeft-a.left+3,Math.min(visibleRight-a.left-badgeWidth-3,relX+10))+'px';
+  badge.style.top=Math.max(visibleTop-a.top+3,Math.min(visibleBottom-a.top-badgeHeight-3,relY-badgeHeight-9))+'px';
+ }
+ function move(e){if(e.pointerType==='touch'||!fine.matches)return hide();pointer={x:e.clientX,y:e.clientY};draw()}
+ axis.addEventListener('pointerenter',move,{passive:true});axis.addEventListener('pointermove',move,{passive:true});axis.addEventListener('pointerleave',hide,{passive:true});
+ scroll.addEventListener('scroll',draw,{passive:true});window.addEventListener('scroll',draw,{passive:true});window.addEventListener('resize',draw);window.addEventListener('blur',hide);fine.addEventListener('change',hide);
+ for(const b of document.querySelectorAll('[data-view]'))b.addEventListener('click',hide);
+})();
 (function initTimeline(){
  const tip=el('div',undefined,'tl-tip');tip.id='tl-tip';tip.hidden=true;tip.setAttribute('aria-hidden','true');document.body.append(tip);$('tl-scroll').addEventListener('scroll',hideTimelineTip,{passive:true});window.addEventListener('scroll',hideTimelineTip,{passive:true});
  const showDay=d=>{timelineDay=midnight(d);if(!timelineStripWeek||+timelineDay<+timelineStripWeek||+timelineDay>=+plusDays(timelineStripWeek,7))timelineStripWeek=startOfWeek(timelineDay);renderTimeline();$('tl-scroll').scrollLeft=0};

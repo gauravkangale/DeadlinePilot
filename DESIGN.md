@@ -47,3 +47,5 @@ Start and optional End date/time are adjacent in Quick Capture. The 24-hour time
 Quick Capture now exposes only event name, start, optional end, link and platform/location. Existing event metadata is retained when editing; new events use the default category and priority.
 
 The shared page heading now uses original outlined architectural lettering, small registration ticks, and a cursor-following irregular two-layer ink mask, inspired by hovering over the Heron footer. Touch and reduced-motion modes retain solid readable text.
+
+Timeline measurement: on fine-pointer hover, hourly and quarter-hour guides appear against the original horizontal lanes. A dashed crosshair and 24-hour minute readout track the pointer, including horizontal scrolling; leaving the chart restores the clean view.
