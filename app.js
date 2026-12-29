@@ -255,7 +255,7 @@ function shiftedDateTime(value,steps,unit,minimum=null){
 function spinValue(d,u){return {day:d.getDate(),month:d.getMonth()+1,year:d.getFullYear(),hour:d.getHours(),minute:d.getMinutes()}[u]}
 function spinText(d,u){return u==='month'?d.toLocaleDateString('en-GB',{month:'short'}):String(spinValue(d,u)).padStart(u==='year'?4:2,'0')}
 let activeWheel=null,wheelTimeout=0,wheelAnimation=null;
-function hideTimeWheel(){clearTimeout(wheelTimeout);if(!activeWheel)return;wheelAnimation?.cancel();wheelAnimation=null;activeWheel.closest('.dp-inline')?.classList.remove('has-expanded-wheel');activeWheel.classList.remove('is-rolling');activeWheel.querySelector('.dp-wheel-rotor').replaceChildren();activeWheel=null}
+function hideTimeWheel(){clearTimeout(wheelTimeout);if(!activeWheel)return;wheelAnimation?.cancel();wheelAnimation=null;activeWheel.closest('.dp-inline')?.classList.remove('has-active-wheel');activeWheel.classList.remove('is-rolling');activeWheel.querySelector('.dp-wheel-rotor').replaceChildren();activeWheel=null}
 function showTimeWheel(spin,input,d,unit,steps,minimum){
  if(activeWheel!==spin)hideTimeWheel();clearTimeout(wheelTimeout);activeWheel=spin;
  const rotor=spin.querySelector('.dp-wheel-rotor');wheelAnimation?.cancel();rotor.replaceChildren();
@@ -264,7 +264,7 @@ function showTimeWheel(spin,input,d,unit,steps,minimum){
   row.style.setProperty('--wheel-angle',(-i*24)+'deg');row.style.setProperty('--wheel-opacity',i===0?'1':String(Math.max(.12,.78-Math.abs(i)*.18)));
   if(i===0)row.classList.add('wheel-selected');if(!item||(minimum&&+item<+minimum))row.classList.add('wheel-blocked');rotor.append(row)
  }
- spin.closest('.dp-inline').classList.add('has-expanded-wheel');spin.classList.add('is-rolling');
+ spin.closest('.dp-inline').classList.add('has-active-wheel');spin.classList.add('is-rolling');
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&steps){wheelAnimation=rotor.animate([{transform:'rotateX('+(-Math.sign(steps)*24*Math.min(2,Math.abs(steps)))+'deg)'},{transform:'rotateX(0deg)'}],{duration:180,easing:'cubic-bezier(.16,.8,.3,1)'})}
  wheelTimeout=setTimeout(hideTimeWheel,1800);
 }
@@ -404,8 +404,23 @@ function showTimelineTip(e,ev){const tip=$('tl-tip');tip.replaceChildren(el('spa
  $('tl-jump').addEventListener('click',()=>{if($('tl-now').hidden)return;const scroll=$('tl-scroll'),marker=$('tl-now');scroll.scrollTo({left:Math.max(0,marker.offsetLeft-100),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
 })();
 
-// Footer links use the real workspace, while the newsletter remains an explicit local demo.
-for(const b of document.querySelectorAll('[data-footer-view]'))b.addEventListener('click',()=>{hideTimeWheel();setView(b.dataset.footerView);window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})});
-$('footer-workspace').addEventListener('click',openWorkspace);
+// Four architectural sheet edges close in, change the destination, and open again.
+let routeBusy=false;
+const routeCurtain=el('div',undefined,'route-curtain');routeCurtain.setAttribute('aria-hidden','true');routeCurtain.hidden=true;
+for(const side of ['left','right','top','bottom'])routeCurtain.append(el('span',undefined,'route-pane route-'+side));
+document.body.append(routeCurtain);
+async function routeTransition(change,after=null){
+ if(routeBusy)return;hideTimeWheel();
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate){change();after?.();return}
+ routeBusy=true;routeCurtain.hidden=false;const panes=[...routeCurtain.children];
+ const animate=(close)=>Promise.all(panes.map((pane,i)=>{const scale=i<2?'scaleX':'scaleY',from=close?0:1,to=close?1:0;return pane.animate([{transform:scale+'('+from+')'},{transform:scale+'('+to+')'}],{duration:close?400:420,easing:close?'cubic-bezier(.67,0,.25,1)':'cubic-bezier(.22,.76,.28,1)',fill:'forwards'}).finished}));
+ try{await animate(true);change();await animate(false)}finally{for(const pane of panes)for(const a of pane.getAnimations())a.cancel();routeCurtain.hidden=true;routeBusy=false;after?.()}
+}
+for(const b of document.querySelectorAll('[data-footer-view]'))b.addEventListener('click',()=>routeTransition(()=>{setView(b.dataset.footerView);window.scrollTo({top:0,behavior:'instant'})}));
+$('footer-workspace').addEventListener('click',()=>routeTransition(()=>{},openWorkspace));
+const aboutDialog=$('footer-about-dialog');
+$('footer-about').addEventListener('click',()=>routeTransition(()=>{},()=>{aboutDialog.showModal();$('close-footer-about').focus()}));
+$('close-footer-about').addEventListener('click',()=>aboutDialog.close());$('footer-about-done').addEventListener('click',()=>{aboutDialog.close();routeTransition(()=>{setView('schedule');window.scrollTo({top:0,behavior:'instant'})})});
+aboutDialog.addEventListener('click',e=>{if(e.target===aboutDialog)aboutDialog.close()});
 $('footer-subscribe').addEventListener('submit',e=>{e.preventDefault();$('footer-subscribe-status').textContent='Preview complete. No email was saved or sent.';e.currentTarget.reset()});
 $('footer-year').textContent=new Date().getFullYear();

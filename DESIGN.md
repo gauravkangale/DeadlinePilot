@@ -57,3 +57,5 @@ The heading date is removed in favor of a larger live header clock. Every day/mo
 The floating wheel has been replaced by a transparent cylindrical reel clipped to each existing date/time segment, with no overlay or browser tooltip. The drawing cursor now follows a short tapered, fading curved path based on actual pointer samples rather than a straight tether.
 
 The inline date/time reel can now expand vertically to reveal adjacent values without any opaque overlay or width change. The footer uses an architectural grid, real product navigation, public creator links verified on grvua.me, an explicitly non-sending demo newsletter, and a large cursor-ink wordmark.
+
+Date/time fields stay compact; a narrow transparent reel now appears directly above the active digit without resizing the form. Footer workspace links and creator/local dialogs use a four-sided drafting-sheet close/reveal transition, and the mission CTA uses a stepped ink sweep.
