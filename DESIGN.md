@@ -53,3 +53,5 @@ Timeline measurement: on fine-pointer hover, hourly and quarter-hour guides appe
 Quick Capture now defaults start to the current local minute and end to one minute later (strict chronology). The date and calendar icon still open the inline editor; hour and minute digits support vertical scrolling, touch dragging and keyboard arrows. The top bar displays the live local date and time.
 
 The heading date is removed in favor of a larger live header clock. Every day/month/year/hour/minute segment supports direct scrolling and shows a raised, perspective-rendered value wheel with nearby selectable values; the end lower bound and calendar icon remain intact.
+
+The floating wheel has been replaced by a transparent cylindrical reel clipped to each existing date/time segment, with no overlay or browser tooltip. The drawing cursor now follows a short tapered, fading curved path based on actual pointer samples rather than a straight tether.

@@ -173,7 +173,8 @@ try{if(localStorage.getItem('deadlinepilot.theme')==='light')document.body.class
  const paper=$('paper-grain'),canvas=$('draft-cursor'),ctx=canvas.getContext('2d'),grain=paper.getContext('2d');
  if(!ctx||!grain)return;
  const pointerMedia=matchMedia('(hover:hover) and (pointer:fine)'),motion=matchMedia('(prefers-reduced-motion:reduce)');
- let w=0,h=0,ratio=1,x=0,y=0,tailX=0,tailY=0,visible=false,down=false,frame=0,region=null,lastEvent=null;
+ let w=0,h=0,ratio=1,x=0,y=0,visible=false,down=false,frame=0,region=null,trail=[];
+ const trailLife=620,trailLimit=280;
  const patternCanvas=document.createElement('canvas');patternCanvas.width=patternCanvas.height=160;
  const p=patternCanvas.getContext('2d'),data=p.createImageData(160,160);
  let seed=543823;for(let i=0;i<data.data.length;i+=4){seed=(1664525*seed+1013904223)>>>0;const shade=(seed>>>29)&1?255:0;data.data[i]=data.data[i+1]=data.data[i+2]=shade;data.data[i+3]=(seed>>>24)%22;}p.putImageData(data,0,0);
@@ -183,23 +184,40 @@ try{if(localStorage.getItem('deadlinepilot.theme')==='light')document.body.class
   paper.width=w;paper.height=h;grain.fillStyle=grain.createPattern(patternCanvas,'repeat');grain.fillRect(0,0,w,h);
  }
  function clear(){ctx.clearRect(0,0,w,h);document.documentElement.classList.remove('drafting-pointer')}
- function stop(){visible=false;region=null;lastEvent=null;if(frame)cancelAnimationFrame(frame);frame=0;clear()}
+ function stop(){visible=false;region=null;trail=[];if(frame)cancelAnimationFrame(frame);frame=0;clear()}
  function draw(){
   frame=0;ctx.clearRect(0,0,w,h);if(!visible)return;
   const dark=!document.body.classList.contains('light'),accent=dark?'#ff754d':'#e54825',ink=dark?'#e4e3d8':'#34332e';
-  tailX+=(x-tailX)*.13;tailY+=(y-tailY)*.13;
   if(region){const r=region.getBoundingClientRect();if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){
    ctx.save();ctx.beginPath();ctx.rect(r.left,r.top,r.width,r.height);ctx.clip();ctx.strokeStyle=dark?'rgba(220,222,210,.23)':'rgba(38,38,30,.22)';ctx.lineWidth=.8;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(r.left,y+.5);ctx.lineTo(r.right,y+.5);ctx.moveTo(x+.5,r.top);ctx.lineTo(x+.5,r.bottom);ctx.stroke();ctx.restore();
    ctx.fillStyle=ink;ctx.font='10px ui-monospace,monospace';const label='['+Math.round(x-r.left)+','+Math.round(y-r.top)+']';ctx.fillText(label,Math.min(w-84,x+12),Math.min(h-9,y+19));
   }}
-  const distance=Math.hypot(x-tailX,y-tailY);
-  if(distance>1){ctx.strokeStyle=dark?'rgba(255,117,77,.30)':'rgba(229,72,37,.34)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(tailX,tailY);ctx.lineTo(x,y);ctx.stroke()}
+  const now=performance.now();while(trail.length>1&&now-trail[1].t>trailLife)trail.shift();
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  for(let i=1;i<trail.length;i++){
+   const a=trail[i-1],b=trail[i],before=trail[Math.max(0,i-2)],after=trail[Math.min(trail.length-1,i+1)],fade=Math.max(0,1-(now-(a.t+b.t)/2)/trailLife);
+   if(!fade)continue;
+   // A tapered, curved graphite-like stroke preserves the actual pointer path.
+   ctx.strokeStyle=dark?'rgba(255,145,100,'+(fade*.54)+')':'rgba(201,72,43,'+(fade*.52)+')';
+   ctx.lineWidth=.38+fade*.82;ctx.beginPath();ctx.moveTo(a.x,a.y);
+   ctx.bezierCurveTo(a.x+(b.x-before.x)*.14,a.y+(b.y-before.y)*.14,b.x-(after.x-a.x)*.14,b.y-(after.y-a.y)*.14,b.x,b.y);ctx.stroke();
+  }
+  ctx.restore();
   ctx.fillStyle=accent;const d=down?5:8;ctx.fillRect(Math.round(x-d/2),Math.round(y-d/2),d,d);
-  if(distance>.6)frame=requestAnimationFrame(draw);
+  if(trail.length>1&&now-trail[trail.length-1].t<trailLife)frame=requestAnimationFrame(draw);else if(trail.length>1)trail=trail.slice(-1);
  }
  function move(e){
   if(!pointerMedia.matches||motion.matches||e.pointerType==='touch'||e.target.closest('input,select,textarea,[contenteditable],dialog')){stop();return}
-  x=e.clientX;y=e.clientY;if(!visible){tailX=x;tailY=y;visible=true}region=e.target.closest('.draft-surface');lastEvent=e.target;document.documentElement.classList.add('drafting-pointer');
+  x=e.clientX;y=e.clientY;if(!visible){trail=[];visible=true}
+  const now=performance.now(),points=e.getCoalescedEvents?.()||[];
+  for(const sample of [...points,e]){
+   const px=sample.clientX,py=sample.clientY,prev=trail.at(-1);
+   if(prev&&now-prev.t>trailLife)trail=[];
+   if(!trail.length||Math.hypot(px-trail.at(-1).x,py-trail.at(-1).y)>=1)trail.push({x:px,y:py,t:now});
+  }
+  let length=0;for(let i=trail.length-1;i>0;i--){length+=Math.hypot(trail[i].x-trail[i-1].x,trail[i].y-trail[i-1].y);if(length>trailLimit){trail=trail.slice(i-1);break}}
+  if(trail.length>70)trail=trail.slice(-70);
+  region=e.target.closest('.draft-surface');document.documentElement.classList.add('drafting-pointer');
   if(!frame)frame=requestAnimationFrame(draw);
  }
  function redraw(){if(visible&&!frame)frame=requestAnimationFrame(draw)}
@@ -220,7 +238,7 @@ function refreshDatePickers(){
   trigger.querySelector('.dp-value').textContent=inline?date:full;
   trigger.classList.toggle('dp-empty',!valid);trigger.setAttribute('aria-invalid',input.getAttribute('aria-invalid')||'false');
   trigger.setAttribute('aria-label',trigger.dataset.label+': '+full);
-  if(inline){for(const spin of inline.querySelectorAll('.dp-spin')){const u=spin.dataset.unit,n=valid?spinValue(d,u):null;spin.textContent=valid?spinText(d,u):u==='year'?'----':u==='month'?'---':'--';if(n===null)spin.removeAttribute('aria-valuenow');else spin.setAttribute('aria-valuenow',String(n));if(u==='day'&&valid)spin.setAttribute('aria-valuemax',String(new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));spin.setAttribute('aria-valuetext',valid?spinText(d,u):'Not set')}}
+  if(inline){for(const spin of inline.querySelectorAll('.dp-spin')){const u=spin.dataset.unit,n=valid?spinValue(d,u):null;spin.querySelector('.dp-spin-value').textContent=valid?spinText(d,u):u==='year'?'----':u==='month'?'---':'--';if(n===null)spin.removeAttribute('aria-valuenow');else spin.setAttribute('aria-valuenow',String(n));if(u==='day'&&valid)spin.setAttribute('aria-valuemax',String(new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));spin.setAttribute('aria-valuetext',valid?spinText(d,u):'Not set')}}
  }
 }
 function shiftedDateTime(value,steps,unit,minimum=null){
@@ -236,25 +254,26 @@ function shiftedDateTime(value,steps,unit,minimum=null){
 }
 function spinValue(d,u){return {day:d.getDate(),month:d.getMonth()+1,year:d.getFullYear(),hour:d.getHours(),minute:d.getMinutes()}[u]}
 function spinText(d,u){return u==='month'?d.toLocaleDateString('en-GB',{month:'short'}):String(spinValue(d,u)).padStart(u==='year'?4:2,'0')}
-let timeWheel=null,wheelTimeout=0,wheelAnimation=null,wheelCloseAnimation=null;
-function hideTimeWheel(){clearTimeout(wheelTimeout);if(!timeWheel||timeWheel.hidden)return;wheelAnimation?.cancel();wheelAnimation=null;wheelCloseAnimation?.cancel();if(matchMedia('(prefers-reduced-motion: reduce)').matches){timeWheel.hidden=true;return}const a=timeWheel.animate([{opacity:1,transform:'translateY(0) scale(1)'},{opacity:0,transform:'translateY(4px) scale(.94)'}],{duration:135,easing:'ease-in',fill:'forwards'});wheelCloseAnimation=a;a.onfinish=()=>{if(wheelCloseAnimation===a){timeWheel.hidden=true;wheelCloseAnimation=null;a.cancel()}}}
+let activeWheel=null,wheelTimeout=0,wheelAnimation=null;
+function hideTimeWheel(){clearTimeout(wheelTimeout);if(!activeWheel)return;wheelAnimation?.cancel();wheelAnimation=null;activeWheel.classList.remove('is-rolling');activeWheel.querySelector('.dp-wheel-rotor').replaceChildren();activeWheel=null}
 function showTimeWheel(spin,input,d,unit,steps,minimum){
- if(!timeWheel){timeWheel=el('div',undefined,'dp-wheel');timeWheel.setAttribute('aria-hidden','true');timeWheel.append(el('div',undefined,'dp-wheel-caption'),el('div',undefined,'dp-wheel-window'),el('div',undefined,'dp-wheel-footer'));document.body.append(timeWheel);timeWheel.querySelector('.dp-wheel-window').append(el('div',undefined,'dp-wheel-rotor'))}
- clearTimeout(wheelTimeout);wheelCloseAnimation?.cancel();wheelCloseAnimation=null;const rotor=timeWheel.querySelector('.dp-wheel-rotor');wheelAnimation?.cancel();rotor.replaceChildren();
- timeWheel.querySelector('.dp-wheel-caption').textContent=(input.id==='date'?'START':'END')+' / '+unit.toUpperCase();
- for(let i=-3;i<=3;i++){const item=shiftedDateTime(localValue(d),i,unit),row=el('div',item?spinText(item,unit):'·','dp-wheel-row');row.style.setProperty('--wheel-angle',(-i*24)+'deg');row.style.setProperty('--wheel-opacity',i===0?'1':String(Math.max(.15,.75-Math.abs(i)*.18)));if(i===0)row.classList.add('wheel-selected');if(!item||(minimum&&+item<+minimum))row.classList.add('wheel-blocked');rotor.append(row)}
- timeWheel.querySelector('.dp-wheel-footer').textContent=d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})+' · '+timeText(d);
- timeWheel.hidden=false;const r=spin.getBoundingClientRect(),w=timeWheel.offsetWidth,h=timeWheel.offsetHeight;
- timeWheel.style.left=Math.max(6,Math.min(innerWidth-w-6,r.left+r.width/2-w/2))+'px';timeWheel.style.top=Math.max(6,Math.min(innerHeight-h-6,r.top+r.height/2-h/2))+'px';
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&steps){wheelAnimation=rotor.animate([{transform:'rotateX('+Math.sign(steps)*24+'deg)'},{transform:'rotateX(0deg)'}],{duration:180,easing:'cubic-bezier(.16,.8,.3,1)'})}
- wheelTimeout=setTimeout(hideTimeWheel,1500);
+ if(activeWheel!==spin)hideTimeWheel();clearTimeout(wheelTimeout);activeWheel=spin;
+ const rotor=spin.querySelector('.dp-wheel-rotor');wheelAnimation?.cancel();rotor.replaceChildren();
+ for(let i=-2;i<=2;i++){
+  const item=shiftedDateTime(localValue(d),i,unit),row=el('span',item?spinText(item,unit):'·','dp-wheel-row');
+  row.style.setProperty('--wheel-angle',(-i*28)+'deg');row.style.setProperty('--wheel-opacity',i===0?'1':String(Math.max(.08,.66-Math.abs(i)*.20)));
+  if(i===0)row.classList.add('wheel-selected');if(!item||(minimum&&+item<+minimum))row.classList.add('wheel-blocked');rotor.append(row)
+ }
+ spin.classList.add('is-rolling');
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&steps){wheelAnimation=rotor.animate([{transform:'rotateX('+(-Math.sign(steps)*28*Math.min(2,Math.abs(steps)))+'deg)'},{transform:'rotateX(0deg)'}],{duration:180,easing:'cubic-bezier(.16,.8,.3,1)'})}
+ wheelTimeout=setTimeout(hideTimeWheel,1000);
 }
 window.addEventListener('blur',hideTimeWheel);window.addEventListener('resize',hideTimeWheel);window.addEventListener('scroll',hideTimeWheel,{passive:true});
 function addInlineTime(input,trigger){
  const wrapper=el('div',undefined,'dp-inline');trigger.before(wrapper);wrapper.append(trigger);
  const group=el('div',undefined,'dp-inline-time'),dateGroup=el('div',undefined,'dp-inline-date'),label=input.id==='date'?'Start':'End';
  const makeSpin=unit=>{
-  const spin=el('span','--','dp-spin');spin.dataset.unit=unit;spin.tabIndex=0;spin.setAttribute('role','spinbutton');spin.setAttribute('aria-label',label+' '+unit);spin.setAttribute('aria-valuemin',unit==='year'?'1900':unit==='day'||unit==='month'?'1':'0');spin.setAttribute('aria-valuemax',{year:'9999',month:'12',day:'31',hour:'23',minute:'59'}[unit]);spin.title='Scroll vertically or use up/down arrow keys to adjust '+unit;
+  const spin=el('span',undefined,'dp-spin');spin.append(el('span','--','dp-spin-value'));const reel=el('span',undefined,'dp-wheel-window');reel.setAttribute('aria-hidden','true');reel.append(el('span',undefined,'dp-wheel-rotor'));spin.append(reel);spin.dataset.unit=unit;spin.tabIndex=0;spin.setAttribute('role','spinbutton');spin.setAttribute('aria-label',label+' '+unit);spin.setAttribute('aria-valuemin',unit==='year'?'1900':unit==='day'||unit==='month'?'1':'0');spin.setAttribute('aria-valuemax',{year:'9999',month:'12',day:'31',hour:'23',minute:'59'}[unit]);spin.setAttribute('aria-description','Scroll vertically or use up/down arrow keys to adjust '+unit);
   let accumulator=0,lastWheel=0,touchY=null;
   function adjust(steps){const min=input.id==='end'?minimumEnd($('date').value):null;const base=input.value||localValue(min||new Date());const d=shiftedDateTime(base,steps,unit,min);if(!d)return;const next=localValue(d);if(next!==input.value){input.value=next;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}showTimeWheel(spin,input,d,unit,steps,min);}
   spin.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.ctrlKey)return;e.preventDefault();if(e.timeStamp-lastWheel>240)accumulator=0;lastWheel=e.timeStamp;accumulator-=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?120:1);let n=Math.trunc(accumulator/23);if(n){n=Math.max(-4,Math.min(4,n));accumulator-=n*23;adjust(n)}},{passive:false});
