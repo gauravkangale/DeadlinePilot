@@ -265,7 +265,7 @@ function showTimeWheel(spin,input,d,unit,steps,minimum){
   if(i===0)row.classList.add('wheel-selected');if(!item||(minimum&&+item<+minimum))row.classList.add('wheel-blocked');rotor.append(row)
  }
  spin.closest('.dp-inline').classList.add('has-active-wheel');spin.classList.add('is-rolling');
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&steps){wheelAnimation=rotor.animate([{transform:'rotateX('+(-Math.sign(steps)*24*Math.min(2,Math.abs(steps)))+'deg)'},{transform:'rotateX(0deg)'}],{duration:180,easing:'cubic-bezier(.16,.8,.3,1)'})}
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&steps){wheelAnimation=rotor.animate([{transform:'rotateX('+(-Math.sign(steps)*24*Math.min(2,Math.abs(steps)))+'deg)'},{transform:'rotateX(0deg)'}],{duration:340,easing:'cubic-bezier(.22,.72,.25,1)'})}
  wheelTimeout=setTimeout(hideTimeWheel,1800);
 }
 window.addEventListener('blur',hideTimeWheel);window.addEventListener('resize',hideTimeWheel);window.addEventListener('scroll',hideTimeWheel,{passive:true});
@@ -276,11 +276,11 @@ function addInlineTime(input,trigger){
   const spin=el('span',undefined,'dp-spin');spin.append(el('span','--','dp-spin-value'));const reel=el('span',undefined,'dp-wheel-window');reel.setAttribute('aria-hidden','true');reel.append(el('span',undefined,'dp-wheel-rotor'));spin.append(reel);spin.dataset.unit=unit;spin.tabIndex=0;spin.setAttribute('role','spinbutton');spin.setAttribute('aria-label',label+' '+unit);spin.setAttribute('aria-valuemin',unit==='year'?'1900':unit==='day'||unit==='month'?'1':'0');spin.setAttribute('aria-valuemax',{year:'9999',month:'12',day:'31',hour:'23',minute:'59'}[unit]);spin.setAttribute('aria-description','Scroll vertically or use up/down arrow keys to adjust '+unit);
   let accumulator=0,lastWheel=0,touchY=null;
   function adjust(steps){const min=input.id==='end'?minimumEnd($('date').value):null;const base=input.value||localValue(min||new Date());const d=shiftedDateTime(base,steps,unit,min);if(!d)return;const next=localValue(d);if(next!==input.value){input.value=next;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}showTimeWheel(spin,input,d,unit,steps,min);}
-  spin.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.ctrlKey)return;e.preventDefault();if(e.timeStamp-lastWheel>240)accumulator=0;lastWheel=e.timeStamp;accumulator-=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?120:1);let n=Math.trunc(accumulator/23);if(n){n=Math.max(-4,Math.min(4,n));accumulator-=n*23;adjust(n)}},{passive:false});
+  spin.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.ctrlKey)return;e.preventDefault();if(e.timeStamp-lastWheel>280)accumulator=0;lastWheel=e.timeStamp;accumulator=Math.max(-92,Math.min(92,accumulator-e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?120:1)));let n=Math.trunc(accumulator/46);if(n){accumulator-=n*46;adjust(n)}},{passive:false});
   spin.addEventListener('pointerleave',()=>{accumulator=0;hideTimeWheel()});
   spin.addEventListener('keydown',e=>{const n={ArrowUp:1,ArrowDown:-1,PageUp:5,PageDown:-5}[e.key];if(n!==undefined){e.preventDefault();adjust(n)}else if(e.key==='Enter'){e.preventDefault();trigger.click()}});
   spin.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){touchY=e.clientY;spin.setPointerCapture(e.pointerId)}});
-  spin.addEventListener('pointermove',e=>{if(touchY===null)return;const n=Math.trunc((touchY-e.clientY)/16);if(n){adjust(n);touchY-=n*16}});
+  spin.addEventListener('pointermove',e=>{if(touchY===null)return;const n=Math.trunc((touchY-e.clientY)/28);if(n){adjust(n);touchY-=n*28}});
   for(const name of ['pointerup','pointercancel','lostpointercapture'])spin.addEventListener(name,()=>{touchY=null});
   return spin;
  };
@@ -418,13 +418,13 @@ async function routeTransition(change,after=null){
 }
 for(const b of document.querySelectorAll('[data-footer-view]'))b.addEventListener('click',()=>routeTransition(()=>{setView(b.dataset.footerView);window.scrollTo({top:0,behavior:'instant'})}));
 $('footer-workspace').addEventListener('click',()=>routeTransition(()=>{},openWorkspace));
-// Replay the ordinary link activation after the reveal; modified clicks retain native behavior.
+// Activate external links when the sheet has closed, not after exposing the old page.
 const replayingFooterLinks=new WeakSet();
 for(const link of document.querySelectorAll('.site-footer a[href]')){
  link.addEventListener('click',e=>{
   if(replayingFooterLinks.has(link)||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   e.preventDefault();if(routeBusy)return;
-  routeTransition(()=>{},()=>{replayingFooterLinks.add(link);try{link.click()}finally{replayingFooterLinks.delete(link)}});
+  routeTransition(()=>{replayingFooterLinks.add(link);try{link.click()}finally{replayingFooterLinks.delete(link)}});
  });
 }
 

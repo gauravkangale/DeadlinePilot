@@ -61,3 +61,5 @@ The inline date/time reel can now expand vertically to reveal adjacent values wi
 Date/time fields stay compact; a narrow transparent reel now appears directly above the active digit without resizing the form. Footer workspace links and creator/local dialogs use a four-sided drafting-sheet close/reveal transition, and the mission CTA uses a stepped ink sweep.
 
 The footer and local workspace now use a slower 720ms close and 760ms reveal. Every footer link, including external projects, social profiles and mailto, uses the transition on ordinary activation while preserving its native destination and modified-click behavior. The transparent 3D reel is centered precisely on the active digit with a narrow, softly blurred background; fields keep their original dimensions.
+
+Reel input is deliberately less sensitive (46 wheel pixels per step, 28 touch pixels), with a 340ms ease-out roll. External links activate at the fully closed midpoint so the old page does not reappear before navigation. Open Workspace retains its orange resting state and shares the Schedule navigation’s vertical text roll with a restrained dark hover.
