@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DeadlinePilot — Make time count</title><meta name="description" content="A private deadline-planning agent powered by Fly Sprites."><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body>
+<header><a class="brand" href="/" aria-label="DeadlinePilot home"><span class="mark">D<span>✳</span></span> DeadlinePilot<span class="edition">/ 001</span></a><div class="connection"><span></span> SPRITE WORKSPACE</div></header>
+<main>
+<section class="hero"><div><p class="eyebrow">01 / PERSONAL AGENT</p><h1>Make time<br><em>count.</em></h1><p class="dek">All your deadlines, one realistic plan. See what fits, what doesn't, and what to do next.</p></div><div class="hero-art" aria-hidden="true"><div class="orb"></div><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="orb-text">24<span>HRS</span></div><div class="art-label">TIME IS FINITE. MAKE IT YOURS.</div></div></section>
+<section class="workspace">
+<div class="left">
+<div class="section-head"><div><p class="eyebrow">02 / INPUT</p><h2>Your work</h2></div><button id="sample" class="quiet">Reset demo</button></div>
+<div class="settings"><label>Start from<input id="now" type="datetime-local"></label><label>Hours each evening<input id="hours" type="number" value="3" min="1" max="12"></label><label>Planning days<input id="days" type="number" value="14" min="1" max="60"></label></div>
+<div class="task-head"><span>Task / Due date</span><span>Hours</span><span>Priority</span><span></span></div>
+<div id="tasks"></div>
+<button class="add" id="add">＋ Add deadline</button>
+<button class="primary" id="run">Generate my plan <span>↗</span></button>
+<p class="fine">Planning is local to this Sprite. No account or calendar connection required.</p>
+</div>
+<div class="right">
+<div class="section-head"><div><p class="eyebrow">03 / OUTPUT</p><h2>Time budget</h2></div><span id="state" class="tag">Ready</span></div>
+<div class="metrics"><div><strong id="allocated">—</strong><span>Hours planned</span></div><div><strong id="missing">—</strong><span>Hours short</span></div><div><strong id="capacity">—</strong><span>Hours available</span></div></div>
+<div class="bar"><div id="progress"></div></div>
+<div id="conflicts" role="status"></div>
+<div class="agenda-head"><h3>Schedule</h3><span>17:00 onwards</span></div>
+<div id="agenda" class="agenda">Generate a plan to see your time blocks.</div>
+<div class="advice"><div><p class="eyebrow">04 / AI COPILOT</p><h3>What should I do next?</h3></div><button id="ask" class="quiet" disabled>Ask Cohere ✳</button><p class="fine">Optional. Only anonymized task labels and calculated time blocks are sent via the Sprite connector. No keys enter this app.</p><div id="insights" role="status">Your planning advice will appear here.</div></div>
+</div></section>
+<footer><span>BUILT FOR HACK-MAS • FLY.IO SPRITES</span><span>DETERMINISTIC PLAN. AI ADVICE.</span></footer>
+</main></body></html>
