@@ -45,3 +45,5 @@ The Timeline navigation tab opens a 24-hour local calendar in the existing right
 Start and optional End date/time are adjacent in Quick Capture. The 24-hour time picker disables all end dates, hours and minutes that precede or equal the chosen start. Later-day early hours remain available, and the timeline ruler uses 00–24 without repeated AM/PM labels.
 
 Quick Capture now exposes only event name, start, optional end, link and platform/location. Existing event metadata is retained when editing; new events use the default category and priority.
+
+The shared page heading now uses original outlined architectural lettering, small registration ticks, and a cursor-following irregular two-layer ink mask, inspired by hovering over the Heron footer. Touch and reduced-motion modes retain solid readable text.
