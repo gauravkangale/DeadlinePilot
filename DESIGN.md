@@ -34,3 +34,7 @@ Added a live, clickable next-event briefing with a local clock and countdown, me
 
 ## Ink reveal and available local workspace
 Ink-reveal animation traces an uneven, advancing edge across headings, reveals newly added event names and dialog headings, and respects reduced motion. The Local Workspace badge is now a keyboard-accessible open-workspace control with current record counts, history navigation, and a local JSON backup download. No authentication or network exposure was changed.
+
+## Firebase Hosting edition
+
+The free static edition preserves the full planner UI and runs the deterministic scheduler entirely in the browser. It does not use a paid AI connector. Run `python3 firebase/build.py`, then `PYTHONDONTWRITEBYTECODE=1 python3 firebase/test_planner.py` to compare the local scheduler against the Python implementation. Deploy only the generated four assets with `firebase deploy --project grv-dp --only hosting`. Browser event records are not part of deployment.

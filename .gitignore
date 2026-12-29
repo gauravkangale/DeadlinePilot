@@ -4,3 +4,8 @@ __pycache__/
 .env.*
 *.log
 .DS_Store
+
+# Generated Firebase Hosting release (build with python3 firebase/build.py)
+firebase/public/
+.firebase/
+firebase-debug.log
