@@ -110,7 +110,7 @@ function initHeadingInk(){
  function clear(){if(frame)cancelAnimationFrame(frame);frame=0;radius=0;active=false;node.style.removeProperty('--wash-mask');node.style.removeProperty('--ink-mask')}
  function draw(t){
   frame=0;const dt=Math.min(40,last?t-last:16);last=t;
-  const target=active?Math.min(180,Math.max(54,parseFloat(getComputedStyle(node).fontSize)*1.52)):0;
+  const target=active?Math.min(150,Math.max(46,parseFloat(getComputedStyle(node).fontSize)*1.26)):0;
   const ease=1-Math.exp(-dt/65);x+=(tx-x)*ease;y+=(ty-y)*ease;radius+=(target-radius)*ease;phase+=dt*.004;
   if(!active&&radius<.7){clear();return}
   node.style.setProperty('--wash-mask',inkBoundary(x,y,radius*1.14,phase+.6));
