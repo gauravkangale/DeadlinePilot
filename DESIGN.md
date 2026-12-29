@@ -49,3 +49,5 @@ Quick Capture now exposes only event name, start, optional end, link and platfor
 The shared page heading now uses original outlined architectural lettering, small registration ticks, and a cursor-following irregular two-layer ink mask, inspired by hovering over the Heron footer. Touch and reduced-motion modes retain solid readable text.
 
 Timeline measurement: on fine-pointer hover, hourly and quarter-hour guides appear against the original horizontal lanes. A dashed crosshair and 24-hour minute readout track the pointer, including horizontal scrolling; leaving the chart restores the clean view.
+
+Quick Capture now defaults start to the current local minute and end to one minute later (strict chronology). The date and calendar icon still open the inline editor; hour and minute digits support vertical scrolling, touch dragging and keyboard arrows. The top bar displays the live local date and time.
