@@ -132,13 +132,55 @@ function initHeadingInk(node=$('page-title')){
  node.addEventListener('pointerleave',leave,{passive:true});fine.addEventListener('change',clear);motion.addEventListener('change',clear);
  addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
 }
-function openWorkspace(){
- for(const status of ['active','completed','deleted'])$('workspace-'+status).textContent=events.filter(e=>e.status===status).length;
- $('workspace-dialog').showModal();$('close-workspace').focus();
+// Backups are parsed locally, validated as a whole, and merged by stable ID.
+function parseWorkspaceBackup(raw){
+ const data=JSON.parse(raw);
+ if(!data||data.format!=='deadlinepilot.workspace.v1'||!Array.isArray(data.events))throw Error('Choose a DeadlinePilot JSON backup.');
+ if(data.events.length>5000)throw Error('This backup exceeds the 5,000 event import limit.');
+ return data.events.map((e,i)=>{
+  const fail=()=>{throw Error('Invalid event at row '+(i+1)+'. Nothing was imported.')};
+  if(!e||typeof e!=='object'||Array.isArray(e)||typeof e.id!=='string'||!e.id.trim()||e.id.length>200||typeof e.title!=='string'||!e.title.trim()||e.title.length>100||!dateValid(e.date)||!['active','completed','deleted'].includes(e.status))fail();
+  const textField=(key,limit,fallback='')=>{const val=e[key];if(val==null)return fallback;if(typeof val!=='string'||val.length>limit)fail();return val};
+  const dateField=key=>{if(e[key]==null||e[key]==='')return null;if(!dateValid(e[key]))fail();return new Date(e[key]).toISOString()};
+  const date=new Date(e.date).toISOString(),end=dateField('end'),link=textField('link',4096);
+  if(end&&+new Date(end)<=+new Date(date)||link&&!safeLink(link))fail();
+  const effort=e.effort==null?0:e.effort,priority=e.priority==null?3:e.priority;
+  if(!Number.isFinite(effort)||effort<0||effort>100||!Number.isInteger(priority)||priority<1||priority>5)fail();
+  return {id:e.id,title:e.title,date,end,status:e.status,link:link?safeLink(link):'',category:textField('category',100,'Deadline'),effort,priority,location:textField('location',160),notes:textField('notes',10000),createdAt:dateField('createdAt')||date,changedAt:dateField('changedAt')};
+ });
 }
+function mergeWorkspaceBackup(current,incoming){
+ const ids=new Set(current.map(e=>e.id)),added=[];
+ for(const e of incoming)if(!ids.has(e.id)){ids.add(e.id);added.push(e)}
+ return {events:[...current,...added],added:added.length,skipped:incoming.length-added.length};
+}
+let pendingBackup=null,backupReadId=0;
+function refreshWorkspaceStats(){for(const status of ['active','completed','deleted'])$('workspace-'+status).textContent=events.filter(e=>e.status===status).length}
+function clearBackupPreview(){backupReadId++;pendingBackup=null;$('workspace-file').value='';$('workspace-import-status').textContent='';$('workspace-import-preview').hidden=true;$('workspace-import-confirm').disabled=true}
+function openWorkspace(){refreshWorkspaceStats();clearBackupPreview();$('workspace-dialog').showModal();$('close-workspace').focus()}
 $('workspace').addEventListener('click',()=>routeTransition(()=>{},openWorkspace));
 $('close-workspace').addEventListener('click',()=>$('workspace-dialog').close());
 $('workspace-dialog').addEventListener('click',e=>{if(e.target===$('workspace-dialog'))$('workspace-dialog').close()});
+$('workspace-dialog').addEventListener('close',clearBackupPreview);
+$('workspace-import').addEventListener('click',()=>$('workspace-file').click());
+$('workspace-file').addEventListener('change',async e=>{
+ const file=e.target.files?.[0];clearBackupPreview();if(!file)return;const readId=backupReadId;
+ const status=$('workspace-import-status');status.textContent='Checking backup…';$('workspace-import-preview').hidden=false;
+ try{
+  if(file.size>4*1024*1024)throw Error('Backup must be smaller than 4 MB.');
+  const records=parseWorkspaceBackup(await file.text());if(readId!==backupReadId)return;
+  const merged=mergeWorkspaceBackup(events,records);pendingBackup=records;
+  status.textContent=merged.added+' new event'+(merged.added===1?'':'s')+' · '+merged.skipped+' existing or duplicate record'+(merged.skipped===1?'':'s')+' skipped. Your current records stay unchanged.';
+  $('workspace-import-confirm').disabled=!merged.added;
+ }catch(err){if(readId!==backupReadId)return;status.textContent=err instanceof SyntaxError?'This file is not valid JSON. Nothing was imported.':err.message}
+});
+$('workspace-import-cancel').addEventListener('click',clearBackupPreview);
+$('workspace-import-confirm').addEventListener('click',()=>{
+ if(!pendingBackup)return;const merged=mergeWorkspaceBackup(events,pendingBackup);
+ if(!merged.added){$('workspace-import-status').textContent='All backup records already exist. Nothing changed.';$('workspace-import-confirm').disabled=true;return}
+ if(!persist(merged.events)){$('workspace-import-status').textContent='Storage is unavailable. No records changed.';return}
+ clearBackupPreview();refreshWorkspaceStats();render();if(view==='plan')runPlan();$('workspace-dialog').close();toast('Imported '+merged.added+' event'+(merged.added===1?'':'s')+' · '+merged.skipped+' skipped');
+});
 $('workspace-history').addEventListener('click',()=>{$('workspace-dialog').close();historyFilter='completed';setView('history');render();$('history-heading').focus({preventScroll:true})});
 $('workspace-export').addEventListener('click',()=>{
  try{const blob=new Blob([JSON.stringify({format:'deadlinepilot.workspace.v1',exportedAt:new Date().toISOString(),events},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=el('a');link.href=url;link.download='deadlinepilot-backup-'+dayKey(new Date())+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);$('workspace-dialog').close();toast('Local backup downloaded')}catch{toast('Could not create backup')}

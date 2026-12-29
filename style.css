@@ -719,3 +719,5 @@ dialog[open]{animation:sketchReveal .26s var(--ease)}
 .footer-cta:hover .roll-label>span,.footer-cta:focus-visible .roll-label>span{transform:translateY(-15px)}
 .footer-cta:hover .footer-cta-arrow>span,.footer-cta:focus-visible .footer-cta-arrow>span{transform:translateX(3px)}
 @media(prefers-reduced-motion:reduce){.route-curtain{display:none}.footer-cta::before{transition:none}}
+
+.workspace-import-preview{display:grid;gap:10px;border:1px dashed var(--line-strong);padding:13px}.workspace-import-preview[hidden]{display:none}.workspace-import-preview h3{font:11px var(--mono);text-transform:uppercase;color:var(--text)}.workspace-import-preview p{font:12px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;overflow-wrap:anywhere}.workspace-import-preview>div{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}.workspace-import-preview button{font:10px var(--mono);text-transform:uppercase}

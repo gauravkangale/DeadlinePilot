@@ -65,3 +65,5 @@ The footer and local workspace now use a slower 720ms close and 760ms reveal. Ev
 Reel input is deliberately less sensitive (46 wheel pixels per step, 28 touch pixels), with a 340ms ease-out roll. External links activate at the fully closed midpoint so the old page does not reappear before navigation. Open Workspace retains its orange resting state and shares the Schedule navigation’s vertical text roll with a restrained dark hover.
 
 Navigation transitions retain their original 720ms/760ms duration and seamless midpoint handoff, now with fine drafting grids, measuring ticks, four registration corners, and a traced isometric DeadlinePilot emblem and real destination label. Reduced-motion users still navigate directly.
+
+Local Workspace now supports validated JSON backup imports in addition to exports. A preview reports new versus already-present event IDs before the user confirms a strictly additive merge. Existing entries, completed/deleted history and metadata remain untouched; malformed files and storage failures do not change records. No data is uploaded.
