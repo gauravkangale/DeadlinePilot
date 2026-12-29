@@ -4,7 +4,7 @@
 A precise product interface: neutral monochrome surfaces and a single cobalt accent, system sans-serif, centered navigation and a two-pane layout. Quick capture sits on the left; the interactive week navigator and chronological agenda occupy the right. No invented metrics, gradients, unnecessary animation, external fonts or analytics.
 
 ## Interaction
-- Select a date in the real week strip to filter the agenda; navigate weeks or return to today. Event detail dialogs show real timing, duration, priority and status. Overlap detection offers the next available time while preserving duration.
+- Select a date in the real week strip to filter the agenda; navigate weeks or return to today. Event detail dialogs show real timing, duration, priority and status. Overlapping events are allowed without conflict alerts. The custom calendar expands within its input section; Quick Capture actions adjust the draft without saving it.
 - Overview counts link to real filters/history. Pressed state and semantic labels convey selection.
 - Compact fields expand to additional timing and event details. End and estimated duration are synchronized; conflicting events cannot be submitted.
 - Deliberate event/metric animations, hover states, pressed feedback, and dismissible notifications. Undo is available for completion and soft deletion; history retains the records. All motion respects reduced-motion preference.
