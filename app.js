@@ -86,3 +86,44 @@ async function api(path,data){const res=await fetch(path,{method:'POST',headers:
 async function runPlan(){const g=++generation;last=null;$('insights').textContent='';$('ask').disabled=true;$('state').textContent='Planning';$('conflicts').replaceChildren();$('blocks').replaceChildren();const work=events.filter(e=>e.status==='active'&&e.effort>0);if(!work.length){for(const k of ['allocated','missing','capacity'])$(k).textContent='0';$('state').textContent='No estimates';empty($('blocks'),'No work blocks yet','Add estimated hours under More details for a deadline.');return}if(work.length>30){$('state').textContent='Limit reached';$('conflicts').textContent='The time planner supports 30 active deadlines with estimates. Your event list is not limited.';return}try{const titles=new Map(),payload={now:isoLocal($('now').value),hours:Number($('hours').value),days:Number($('days').value),tasks:work.map((t,i)=>{const key='Task '+(i+1);titles.set(key,t.title);return {name:key,deadline:isoLocal(localValue(new Date(t.date))),hours:t.effort,priority:t.priority}})};const r=await api('/api/plan',payload);if(g!==generation)return;let missing=r.blocked.reduce((n,b)=>n+b.hours_missing,0);$('allocated').textContent=r.allocated_hours;$('missing').textContent=missing;$('capacity').textContent=r.capacity_hours;$('state').textContent=missing?'Conflict detected':'Ready';for(const b of r.blocked)$('conflicts').append(el('div',(titles.get(b.task)||b.task)+' needs '+b.hours_missing+' more hour(s).'));for(const s of r.schedule){let block=el('div',undefined,'block'),time=el('time',new Date(s.start).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' – '+new Date(s.end).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));block.append(time,el('span',titles.get(s.task)||s.task));$('blocks').append(block)}if(!r.schedule.length)empty($('blocks'),'No available time blocks','Adjust the plan settings or deadlines.');last={payload,titles};$('ask').disabled=false}catch(err){if(g===generation){$('state').textContent='Check input';$('conflicts').textContent=err.message}}}
 $('run').addEventListener('click',runPlan);for(const k of ['hours','days','now'])$(k).addEventListener('change',()=>{if(view==='plan')runPlan()});$('ask').addEventListener('click',async()=>{if(!last)return;const p=last;$('ask').disabled=true;$('insights').textContent='Requesting advice…';try{const r=await api('/api/explain',{...p.payload,explain:true});if(last===p)$('insights').textContent=r.advice+'\n\n'+[...p.titles].map(([k,v])=>k+' = '+v).join('; ')}catch(e){if(last===p)$('insights').textContent=e.message}finally{if(last===p)$('ask').disabled=false}});
 try{if(localStorage.getItem('deadlinepilot.theme')==='light')document.body.classList.add('light')}catch{}$('theme').addEventListener('click',()=>{document.body.classList.toggle('light');refreshTheme();try{localStorage.setItem('deadlinepilot.theme',document.body.classList.contains('light')?'light':'dark')}catch{}});function refreshTheme(){const light=document.body.classList.contains('light');$('theme').setAttribute('aria-pressed',String(light));$('theme').setAttribute('aria-label',light?'Switch to dark theme':'Switch to light theme');$('theme').innerHTML=light?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a9 9 0 1 1-11-11 7 7 0 0 0 11 11Z"/></svg>'}refreshTheme();$('today-label').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});$('now').value=localValue(new Date());resetForm();render();window.addEventListener('storage',e=>{if(e.key===KEY){events=load();render();if(view==='plan')runPlan()}});setInterval(()=>{if(!document.activeElement.closest('.agenda,.week-days')&&!$('event-dialog').open)render()},60000);
+
+// Original procedural drafting cursor and lightweight paper texture; no third-party assets.
+(function draftingInteraction(){
+ const paper=$('paper-grain'),canvas=$('draft-cursor'),ctx=canvas.getContext('2d'),grain=paper.getContext('2d');
+ if(!ctx||!grain)return;
+ const pointerMedia=matchMedia('(hover:hover) and (pointer:fine)'),motion=matchMedia('(prefers-reduced-motion:reduce)');
+ let w=0,h=0,ratio=1,x=0,y=0,tailX=0,tailY=0,visible=false,down=false,frame=0,region=null,lastEvent=null;
+ const patternCanvas=document.createElement('canvas');patternCanvas.width=patternCanvas.height=160;
+ const p=patternCanvas.getContext('2d'),data=p.createImageData(160,160);
+ let seed=543823;for(let i=0;i<data.data.length;i+=4){seed=(1664525*seed+1013904223)>>>0;const shade=(seed>>>29)&1?255:0;data.data[i]=data.data[i+1]=data.data[i+2]=shade;data.data[i+3]=(seed>>>24)%22;}p.putImageData(data,0,0);
+ function size(){
+  w=innerWidth;h=innerHeight;ratio=Math.min(devicePixelRatio||1,2);
+  canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);
+  paper.width=w;paper.height=h;grain.fillStyle=grain.createPattern(patternCanvas,'repeat');grain.fillRect(0,0,w,h);
+ }
+ function clear(){ctx.clearRect(0,0,w,h);document.documentElement.classList.remove('drafting-pointer')}
+ function stop(){visible=false;region=null;lastEvent=null;if(frame)cancelAnimationFrame(frame);frame=0;clear()}
+ function draw(){
+  frame=0;ctx.clearRect(0,0,w,h);if(!visible)return;
+  const dark=!document.body.classList.contains('light'),accent=dark?'#ff754d':'#e54825',ink=dark?'#e4e3d8':'#34332e';
+  tailX+=(x-tailX)*.13;tailY+=(y-tailY)*.13;
+  if(region){const r=region.getBoundingClientRect();if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){
+   ctx.save();ctx.beginPath();ctx.rect(r.left,r.top,r.width,r.height);ctx.clip();ctx.strokeStyle=dark?'rgba(220,222,210,.23)':'rgba(38,38,30,.22)';ctx.lineWidth=.8;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(r.left,y+.5);ctx.lineTo(r.right,y+.5);ctx.moveTo(x+.5,r.top);ctx.lineTo(x+.5,r.bottom);ctx.stroke();ctx.restore();
+   ctx.fillStyle=ink;ctx.font='10px ui-monospace,monospace';const label='['+Math.round(x-r.left)+','+Math.round(y-r.top)+']';ctx.fillText(label,Math.min(w-84,x+12),Math.min(h-9,y+19));
+  }}
+  const distance=Math.hypot(x-tailX,y-tailY);
+  if(distance>1){ctx.strokeStyle=dark?'rgba(255,117,77,.30)':'rgba(229,72,37,.34)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(tailX,tailY);ctx.lineTo(x,y);ctx.stroke()}
+  ctx.fillStyle=accent;const d=down?5:8;ctx.fillRect(Math.round(x-d/2),Math.round(y-d/2),d,d);
+  if(distance>.6)frame=requestAnimationFrame(draw);
+ }
+ function move(e){
+  if(!pointerMedia.matches||motion.matches||e.pointerType==='touch'||e.target.closest('input,select,textarea,[contenteditable],dialog')){stop();return}
+  x=e.clientX;y=e.clientY;if(!visible){tailX=x;tailY=y;visible=true}region=e.target.closest('.draft-surface');lastEvent=e.target;document.documentElement.classList.add('drafting-pointer');
+  if(!frame)frame=requestAnimationFrame(draw);
+ }
+ function redraw(){if(visible&&!frame)frame=requestAnimationFrame(draw)}
+ size();addEventListener('resize',()=>{size();redraw()});document.addEventListener('pointermove',move,{passive:true});document.addEventListener('pointerdown',()=>{down=true;redraw()},{passive:true});document.addEventListener('pointerup',()=>{down=false;redraw()},{passive:true});
+ document.documentElement.addEventListener('pointerleave',stop);addEventListener('blur',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+ addEventListener('scroll',redraw,{passive:true});motion.addEventListener('change',stop);pointerMedia.addEventListener('change',stop);
+ $('theme').addEventListener('click',redraw);
+})();
