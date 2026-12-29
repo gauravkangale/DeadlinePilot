@@ -633,10 +633,10 @@ dialog[open]{animation:sketchReveal .26s var(--ease)}
 @media(max-width:1200px){.top-clock{font-size:10px}.top-clock #header-time{font-size:14px}.dp-inline-date{font-size:13px;padding-left:6px}.dp-inline-date .dp-spin{padding:0 1px}}
 @media(max-width:450px){.top-clock{font-size:9px}.top-clock #header-time{font-size:12px}}
 
-/* Tall transparent reel above its digit, without moving any surrounding fields. */
+/* Tall transparent reel centered on its original digit; soften only the underlying page. */
 .dp-spin.is-rolling{border-color:transparent}
-.dp-inline.has-active-wheel{z-index:8}.dp-spin.is-rolling{overflow:visible;z-index:3}.dp-spin.is-rolling .dp-spin-value{visibility:visible;color:var(--accent);font-weight:600}.dp-spin .dp-wheel-window{inset:auto 0 calc(100% + 1px);height:122px;mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent);perspective:330px}
-.dp-spin .dp-wheel-row{height:25px;margin-top:-12.5px;transform:rotateX(var(--wheel-angle)) translateZ(61px) scale(.82);font-size:14px}
+.dp-inline.has-active-wheel{z-index:8}.dp-spin.is-rolling{overflow:visible;z-index:3}.dp-spin.is-rolling .dp-spin-value{visibility:hidden}.dp-spin .dp-wheel-window{inset:auto -2px;top:50%;transform:translateY(-50%);height:142px;mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent);perspective:330px;background:linear-gradient(transparent,color-mix(in srgb,var(--surface) 72%,transparent) 30%,color-mix(in srgb,var(--surface) 88%,transparent) 50%,color-mix(in srgb,var(--surface) 72%,transparent) 70%,transparent);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.dp-spin .dp-wheel-row{height:25px;margin-top:-12.5px;transform:rotateX(var(--wheel-angle)) translateZ(69px) scale(.82);font-size:14px}
 .dp-spin .dp-wheel-row.wheel-selected{font-size:17px;font-weight:650;color:var(--accent)}
 .dp-spin[data-unit=year] .dp-wheel-row.wheel-selected{font-size:15px}
 .dp-spin[data-unit=month] .dp-wheel-row.wheel-selected{font-size:15px}
@@ -670,7 +670,7 @@ dialog[open]{animation:sketchReveal .26s var(--ease)}
 @media(max-width:1100px){.footer-grid{grid-template-columns:1.35fr 1fr 1fr 1.25fr}.footer-emblem{display:none}.footer-cell:nth-child(4),.footer-cell:last-child{border-right:0}.footer-cell{padding:15px 12px}}
 @media(max-width:680px){.footer-grid{grid-template-columns:1fr 1fr;grid-template-rows:auto}.footer-cell:nth-child(2n){border-right:0}.footer-mission h2{font-size:24px}.footer-cell{padding:15px 12px;gap:10px}.footer-nameplate{padding:25px 8px}#footer-wordmark{font-size:10.5vw}.footer-base{flex-wrap:wrap;padding:10px 12px}}
 
-/* Architectural close/reveal: four fine-edged panels, no loading delays or layout shift. */
+/* Architectural close/reveal: four fine-edged panels, calm reading pace and no layout shift. */
 .route-curtain{position:fixed;inset:0;z-index:89;pointer-events:auto;overflow:hidden}
 .route-curtain[hidden]{display:none}
 .route-pane{position:absolute;background:var(--surface);border:1px solid var(--line);will-change:transform}

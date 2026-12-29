@@ -136,7 +136,7 @@ function openWorkspace(){
  for(const status of ['active','completed','deleted'])$('workspace-'+status).textContent=events.filter(e=>e.status===status).length;
  $('workspace-dialog').showModal();$('close-workspace').focus();
 }
-$('workspace').addEventListener('click',openWorkspace);
+$('workspace').addEventListener('click',()=>routeTransition(()=>{},openWorkspace));
 $('close-workspace').addEventListener('click',()=>$('workspace-dialog').close());
 $('workspace-dialog').addEventListener('click',e=>{if(e.target===$('workspace-dialog'))$('workspace-dialog').close()});
 $('workspace-history').addEventListener('click',()=>{$('workspace-dialog').close();historyFilter='completed';setView('history');render();$('history-heading').focus({preventScroll:true})});
@@ -413,11 +413,21 @@ async function routeTransition(change,after=null){
  if(routeBusy)return;hideTimeWheel();
  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate){change();after?.();return}
  routeBusy=true;routeCurtain.hidden=false;const panes=[...routeCurtain.children];
- const animate=(close)=>Promise.all(panes.map((pane,i)=>{const scale=i<2?'scaleX':'scaleY',from=close?0:1,to=close?1:0;return pane.animate([{transform:scale+'('+from+')'},{transform:scale+'('+to+')'}],{duration:close?400:420,easing:close?'cubic-bezier(.67,0,.25,1)':'cubic-bezier(.22,.76,.28,1)',fill:'forwards'}).finished}));
+ const animate=(close)=>Promise.all(panes.map((pane,i)=>{const scale=i<2?'scaleX':'scaleY',from=close?0:1,to=close?1:0;return pane.animate([{transform:scale+'('+from+')'},{transform:scale+'('+to+')'}],{duration:close?720:760,easing:close?'cubic-bezier(.67,0,.25,1)':'cubic-bezier(.22,.76,.28,1)',fill:'forwards'}).finished}));
  try{await animate(true);change();await animate(false)}finally{for(const pane of panes)for(const a of pane.getAnimations())a.cancel();routeCurtain.hidden=true;routeBusy=false;after?.()}
 }
 for(const b of document.querySelectorAll('[data-footer-view]'))b.addEventListener('click',()=>routeTransition(()=>{setView(b.dataset.footerView);window.scrollTo({top:0,behavior:'instant'})}));
 $('footer-workspace').addEventListener('click',()=>routeTransition(()=>{},openWorkspace));
+// Replay the ordinary link activation after the reveal; modified clicks retain native behavior.
+const replayingFooterLinks=new WeakSet();
+for(const link of document.querySelectorAll('.site-footer a[href]')){
+ link.addEventListener('click',e=>{
+  if(replayingFooterLinks.has(link)||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  e.preventDefault();if(routeBusy)return;
+  routeTransition(()=>{},()=>{replayingFooterLinks.add(link);try{link.click()}finally{replayingFooterLinks.delete(link)}});
+ });
+}
+
 const aboutDialog=$('footer-about-dialog');
 $('footer-about').addEventListener('click',()=>routeTransition(()=>{},()=>{aboutDialog.showModal();$('close-footer-about').focus()}));
 $('close-footer-about').addEventListener('click',()=>aboutDialog.close());$('footer-about-done').addEventListener('click',()=>{aboutDialog.close();routeTransition(()=>{setView('schedule');window.scrollTo({top:0,behavior:'instant'})})});
