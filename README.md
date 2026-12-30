@@ -6,7 +6,7 @@
 
 A privacy-first personal workspace for events, deadlines and the hours in between.
 
-[Live workspace](https://grv-dp.web.app/) · [Design notes](DESIGN.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Live workspace](https://dp.grvua.me/) · [Design notes](DESIGN.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-242622?style=flat-square)
 ![Frontend: Vanilla JavaScript](https://img.shields.io/badge/Frontend-JavaScript-E74A25?style=flat-square)
@@ -33,7 +33,7 @@ The UI includes original drafting-inspired grid lines, pointer ink reveals, cyli
 
 ## Getting started
 
-Requires Python 3.10+ and Node.js/npm. The local account preview uses the existing Firebase Google authentication provider; no Calendar or Gmail authorization is requested.
+Requires Python 3.10+ and Node.js/npm. The local development server uses the Firebase Google authentication provider; no Calendar or Gmail authorization is requested.
 
 ```sh
 git clone https://github.com/gauravkangale/DeadlinePilot.git
@@ -43,14 +43,14 @@ npm run build:auth
 HOST=127.0.0.1 PORT=8087 python3 server.py
 ```
 
-Open [http://localhost:8087/](http://localhost:8087/). Click the profile tile and personally choose your Google account. Local preview only: the existing workspace on port 8086 is unchanged.
+Open [http://localhost:8087/](http://localhost:8087/). Click the profile tile and personally choose your Google account. Your local development schedule is independent from your hosted account schedule.
 
 ### Architecture
 
 ```text
 Browser workspace
 ├── Schedule / Timeline / History / Time plan
-├── Verified Google identity + UID-scoped private SQLite storage
+├── Verified Google identity + UID-scoped storage (SQLite locally / Firestore hosted)
 ├── Explicit validated JSON backup import/export
 └── Deterministic planner
     ├── Python (local server and CLI)
@@ -66,6 +66,10 @@ python3 -m unittest -v
 node test_timeline.js
 node test_backup.js
 node test_account_ui.js
+node test_motion.js
+node test_theme.js
+node test_cursor.js
+node test_picker_choices.js
 python3 firebase/test_planner.py
 python3 firebase/build.py
 ```
@@ -74,9 +78,12 @@ The build outputs static files in `firebase/public`; generated files and credent
 
 ## Privacy & security
 
-For this local-only account preview, the API requires a verified Firebase Google identity on every read/write and stores event records under that account UID in a restricted SQLite file on the Mac. Signing out clears the visible schedule and locks the UI; events from the old browser-local workspace are never imported automatically. Export a private JSON backup from the old workspace and explicitly import it after choosing the correct account. Existing records are never overwritten by import. The account preview does not sync event data online.
+The hosted workspace stores events in Cloud Firestore under the signed-in Google account's UID. Owner-only rules require verified Google identity for every access; other accounts and signed-out visitors cannot read or change the schedule. The local server uses a restricted UID-scoped SQLite file instead. Signing out clears the visible schedule and locks the UI. No Calendar or Gmail access is requested.
 
-The static build includes a future Firestore account-storage adapter and local draft owner-only rules in `firestore.rules`. Hosting and database provisioning/rule deployment require a separate explicit release; do not deploy this branch until the database rules have been verified and deployed first. The current hosted release is unchanged. Real Google account consent is performed by the user. Automated tests use synthetic accounts and do not create real accounts.
+Previous browser-local events are not uploaded automatically. On the same browser and original site, open [legacy backup](https://dp.grvua.me/legacy-backup.html) (or [Firebase-domain legacy backup](https://grv-dp.web.app/legacy-backup.html)), download your private JSON, then sign in and deliberately import it through Local Workspace. Local development events likewise require an explicit export/import. The import preserves existing event IDs.
+
+The hosted release runs on Firebase's no-cost Spark plan. Deploy the restrictive Firestore rules before Hosting, and only from the intended project. Real Google account consent is performed by the user.
+
 
 See [SECURITY.md](SECURITY.md) for responsible vulnerability reporting.
 
