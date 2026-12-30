@@ -908,5 +908,5 @@ html.theme-reveal-active::view-transition{pointer-events:none}
 .date-picker .dp-choice-option:disabled{opacity:.3;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){.date-picker .dp-choice-grid{animation:none}.date-picker .dp-choice-arrow{transition:none}}
 
-.date-picker:has(.dp-choice-grid:not([hidden])){position:relative;z-index:30}
+.date-picker:has(.dp-choice-grid:not([hidden])){position:relative;z-index:19}
 .date-picker .dp-choice-trigger[aria-expanded=true] .dp-choice-arrow{transform:none}
