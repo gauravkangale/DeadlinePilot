@@ -471,7 +471,7 @@ routeCurtain.append(routeDetail);
 document.body.append(routeCurtain);
 async function routeTransition(change,after=null,destination='WORKSPACE'){
  if(routeBusy)return;hideTimeWheel();
- if(matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate){change();after?.();return}
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate){routeBusy=true;try{await change()}finally{routeBusy=false;after?.()}return}
  routeBusy=true;routeCurtain.hidden=false;const panes=[...routeCurtain.querySelectorAll('.route-pane')];
  routeDetail.querySelector('.route-stamp-target').textContent=destination;
  const animate=(close)=>{
@@ -482,7 +482,7 @@ async function routeTransition(change,after=null,destination='WORKSPACE'){
   const trace=mark.animate(close?[{strokeDashoffset:100,offset:0},{strokeDashoffset:100,offset:.28},{strokeDashoffset:0,offset:.92},{strokeDashoffset:0,offset:1}]:[{strokeDashoffset:0},{strokeDashoffset:0}],{duration,easing:'ease-out',fill:'forwards'});
   return Promise.all([...sweep,detail.finished,trace.finished]);
  };
- try{await animate(true);change();await animate(false)}finally{for(const node of [routeCurtain,...routeCurtain.querySelectorAll('*')])for(const a of node.getAnimations())a.cancel();routeCurtain.hidden=true;routeBusy=false;after?.()}
+ try{await animate(true);try{await change()}finally{await animate(false)}}finally{for(const node of [routeCurtain,...routeCurtain.querySelectorAll('*')])for(const a of node.getAnimations())a.cancel();routeCurtain.hidden=true;routeBusy=false;after?.()}
 }
 // Keep the original four-pane motion visible. A native modal sits above the curtain,
  // so ask for sign-in only after the reveal, not while the sheets are moving.
@@ -560,17 +560,16 @@ $('account-close').addEventListener('click',()=>accountDialog.close());
 $('account-signin').addEventListener('click',async()=>{
  if(!accountService||routeBusy)return;
  $('account-signin').disabled=true;accountText('Opening Google sign-in…');$('account-signin').disabled=true;
- let transition;
  try{
-  // Open Google's popup within the direct click gesture; animate the workspace independently.
-  const signIn=accountService.signIn();
-  accountDialog.close();transition=routeTransition(()=>{},null,'GOOGLE SIGN-IN');
-  await signIn;
+  // Finish closing the sheets while this click's browser activation is still live.
+  // Keep the page covered while Google is in front; reopen on success or cancellation.
+  accountDialog.close();
+  await routeTransition(()=>accountService.signIn(),null,'GOOGLE SIGN-IN');
  }catch(error){
   const code=typeof error?.code==='string'&&/^auth\/[a-z-]+$/.test(error.code)?error.code:'auth/unknown';
   console.warn('DeadlinePilot Google sign-in:',code);
   const messages={'auth/operation-not-allowed':'Google sign-in is not enabled in the Firebase project yet.','auth/unauthorized-domain':'This local domain is not authorized for Google sign-in yet.','auth/popup-blocked':'Allow the sign-in popup and try again.','auth/popup-closed-by-user':'Sign-in was cancelled.','auth/network-request-failed':'Google sign-in could not connect. Try again.','auth/configuration-not-found':'Firebase Authentication is not configured yet.','auth/internal-error':'Google could not open the sign-in window. Check popup and cookie settings, then retry.'};
-  await transition;openAccount(messages[code]||'Google sign-in could not complete ('+code+'). Try again.');
+  openAccount(messages[code]||'Google sign-in could not complete ('+code+'). Try again.');
  }finally{if(!accountUser)$('account-signin').disabled=false}
 });
 $('account-retry').addEventListener('click',()=>{if(accountUser)connectAccount(accountUser)});
