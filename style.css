@@ -751,20 +751,9 @@ body.account-locked #new-event{cursor:default}
    480ms while the arrow travels sideways. Independent procedural mask. */
 :root{--contact-motion:cubic-bezier(.625,.05,0,1);--contact-pixel-mask:url("/contact-pixel-mask.svg")}
 .motion-fill{position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--text);mask-image:var(--contact-pixel-mask);mask-repeat:no-repeat;mask-size:2000% 100%;mask-position:0% 0;transition:mask-position .38s steps(19,end)}
-.nav:hover:not(:disabled),.nav:focus-visible{background:transparent;color:var(--surface);transition:color .3s var(--contact-motion)}
-.nav.active:hover:not(:disabled),.nav.active:focus-visible{background:var(--surface2)}
-.nav:hover::before{content:none;animation:none}
-.nav.active:hover::before{content:'';inset:auto auto 6px 8px;width:5px;height:5px;background:var(--accent);opacity:1;z-index:1}
-.nav:hover:not(:disabled) .motion-fill,.nav:focus-visible .motion-fill,#workspace:hover .motion-fill,#workspace:focus-visible .motion-fill,.footer-cell .footer-cta:hover .motion-fill,.footer-cell .footer-cta:focus-visible .motion-fill,#account-signin:hover:not(:disabled) .motion-fill,#account-signin:focus-visible .motion-fill{mask-position:100% 0}
-.nav .roll-label>span,.footer-cta .roll-label>span,#account-signin .roll-label>span,#workspace .roll-label>span{transition:transform .48s var(--contact-motion)}
-#workspace.local-label{position:relative;isolation:isolate;overflow:hidden;transition:color .3s var(--contact-motion)}
-#workspace:hover,#workspace:focus-visible{background:transparent;color:var(--surface)}
-#workspace .workspace-roll{position:relative;display:inline-flex;flex-direction:column;overflow:hidden;height:15px;line-height:15px;white-space:nowrap}
-#workspace .workspace-roll>span{display:block;min-height:15px}
-#workspace .workspace-roll>span+span{position:absolute;top:15px;left:0}
-#workspace:hover .workspace-roll>span,#workspace:focus-visible .workspace-roll>span{transform:translateY(-15px)}
-@media(max-width:1100px){#workspace.local-label .workspace-roll{display:none}}
-.footer-cell .footer-cta[data-footer-view]:hover,.footer-cell .footer-cta[data-footer-view]:focus-visible,#account-signin:hover:not(:disabled),#account-signin:focus-visible{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.footer-cell .footer-cta:hover .motion-fill,.footer-cell .footer-cta:focus-visible .motion-fill{mask-position:100% 0}
+.footer-cta .roll-label>span{transition:transform .48s var(--contact-motion)}
+.footer-cell .footer-cta[data-footer-view]:hover,.footer-cell .footer-cta[data-footer-view]:focus-visible{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .footer-cta-arrow{position:relative;overflow:hidden}
 .footer-cta-arrow>span{transition:transform .48s var(--contact-motion)}
 .footer-cta-arrow>span+span{position:absolute;inset:0;display:grid;place-items:center;transform:translateX(-100%)}
@@ -772,7 +761,6 @@ body.account-locked #new-event{cursor:default}
 .footer-cta:hover .footer-cta-arrow>span+span,.footer-cta:focus-visible .footer-cta-arrow>span+span,#account-signin:hover .footer-cta-arrow>span+span,#account-signin:focus-visible .footer-cta-arrow>span+span{transform:translateX(0)}
 #account-signin{display:flex;padding:0;align-items:stretch;gap:0;isolation:isolate;overflow:hidden}
 #account-signin[hidden]{display:none}
-#account-signin:hover::before{content:none;animation:none}
 #account-signin .roll-label{display:inline-flex;position:relative;flex-direction:column;overflow:hidden;height:15px;line-height:15px;white-space:nowrap}
 #account-signin .roll-label>span{display:block;min-height:15px}
 #account-signin .roll-label>span+span{position:absolute;top:15px;left:0}
@@ -780,21 +768,20 @@ body.account-locked #new-event{cursor:default}
 
 
 /* Account-only refinement. A full tile pixel sweep, no isolated flashing arrow. */
-.account-tile{background:var(--surface);overflow:hidden;gap:12px;padding:16px 17px;transition:none}
-.account-tile:hover,.account-tile:focus-visible{background:var(--surface);color:var(--text)}
-.account-tile:hover .motion-fill,.account-tile:focus-visible .motion-fill{mask-position:100% 0}
+.account-tile{background:var(--surface);overflow:hidden;gap:12px;padding:16px 17px;transition:color .2s,background .22s steps(5)}
+.account-tile:hover,.account-tile:focus-visible{background:var(--text);color:var(--surface)}
 .account-tile .account-avatar,.account-tile .account-copy,.account-tile .account-arrow{mix-blend-mode:difference;color:#fff}
 .account-tile .account-avatar{flex-basis:37px;height:37px;border-color:#ffffff75;background:transparent}
 .account-tile:hover .account-avatar,.account-tile.is-connected .account-avatar{border-color:#ffffff75;color:#fff;background:transparent}
 .account-copy{flex:1;gap:6px}
 .account-copy small,.account-tile.is-connected .account-copy small{color:inherit;opacity:.65}
 .account-copy .account-roll{display:block;position:relative;height:19px;overflow:hidden;min-width:0;color:inherit}
-.account-roll strong{display:block;height:19px;line-height:19px;font-size:15px;white-space:nowrap;color:inherit;transition:transform .48s var(--contact-motion)}
+.account-roll strong{display:block;height:19px;line-height:19px;font-size:15px;white-space:nowrap;color:inherit;transition:transform .32s cubic-bezier(.31,.85,.18,1)}
 .account-roll strong+strong{position:absolute;top:19px;left:0;width:100%}
 .account-tile:hover .account-roll strong,.account-tile:focus-visible .account-roll strong{transform:translateY(-19px)}
 .account-copy #account-email{font:11px/1.3 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:inherit;opacity:.72;display:block;overflow:hidden;text-overflow:ellipsis}
 .account-tile .account-arrow{position:relative;display:grid;place-items:center;overflow:hidden;flex:0 0 31px;height:37px;border-left:1px dashed #ffffff75;background:transparent!important;color:#fff;transition:none}
-.account-arrow>span{display:grid;place-items:center;width:100%;height:100%;transition:transform .48s var(--contact-motion)}
+.account-arrow>span{display:grid;place-items:center;width:100%;height:100%;transition:transform .32s cubic-bezier(.31,.85,.18,1)}
 .account-arrow>span+span{position:absolute;inset:0;transform:translateX(-100%)}
 .account-tile:hover .account-arrow>span:first-child,.account-tile:focus-visible .account-arrow>span:first-child{transform:translateX(100%)}
 .account-tile:hover .account-arrow>span+span,.account-tile:focus-visible .account-arrow>span+span{transform:translateX(0)}
@@ -815,3 +802,7 @@ body.account-locked #new-event{cursor:default}
 #account-signin .footer-cta-arrow{min-width:43px}
 @media(max-width:1100px) and (min-width:951px){.account-tile{padding:11px 8px;gap:7px}.account-tile .account-avatar{flex-basis:28px;height:30px}.account-tile .account-arrow{flex-basis:25px}.account-roll strong{font-size:12px}.account-copy #account-email{font-size:10px}}
 @media(max-width:950px){.account-tile .account-avatar{flex-basis:34px;height:34px}.account-tile .account-arrow{display:none}.account-tile{padding:5px}}
+
+/* Published workspace hover, applied only to the newly added account controls. */
+.account-tile:hover::before,.account-tile:focus-visible::before{content:'';position:absolute;z-index:-1;inset:0;background:repeating-conic-gradient(from 90deg,var(--text) 0% 25%,color-mix(in srgb,var(--text) 72%,var(--surface)) 0% 50%,var(--text) 0% 75%,color-mix(in srgb,var(--text) 48%,var(--surface)) 0% 100%);background-size:16px 16px;opacity:.65;animation:pixelWipe .36s steps(6,end) forwards}
+#account-signin .roll-label>span,#account-signin .footer-cta-arrow>span{transition:transform .32s cubic-bezier(.31,.85,.18,1)}
