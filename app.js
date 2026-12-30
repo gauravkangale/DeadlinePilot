@@ -741,8 +741,9 @@ $('footer-about').addEventListener('click',()=>routeTransition(()=>{},()=>{about
 $('close-footer-about').addEventListener('click',()=>aboutDialog.close());$('footer-about-done').addEventListener('click',()=>{aboutDialog.close();routeTransition(()=>{setView('schedule');window.scrollTo({top:0,behavior:'instant'})})});
 aboutDialog.addEventListener('click',e=>{if(e.target===aboutDialog)aboutDialog.close()});
 $('footer-subscribe').addEventListener('submit',async e=>{
- e.preventDefault();
  const form=e.currentTarget,status=$('footer-subscribe-status'),button=form.querySelector('button');
+ if(form.dataset.newsletterAvailable==='external')return;
+ e.preventDefault();
  if(form.dataset.newsletterAvailable==='false'){status.textContent='Email subscriptions are not available on the hosted site yet.';return}
  button.disabled=true;status.textContent='Saving your subscription…';
  try{

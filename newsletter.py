@@ -80,10 +80,10 @@ def action_url(conf,kind,token):return conf["base"]+"/newsletter#"+kind+"="+toke
 def message(to,subject,body,unsubscribe=None):
     if not isinstance(subject,str) or not 1<=len(subject.strip())<=180 or "\r" in subject or "\n" in subject:raise ValueError("Invalid announcement subject.")
     if not isinstance(body,str) or not 1<=len(body.strip())<=20000:raise ValueError("Invalid announcement body.")
-    msg=EmailMessage();msg["From"]="DeadlinePilot <"+SENDER+">";msg["To"]=to;msg["Reply-To"]=SENDER;msg["Subject"]=subject
+    msg=EmailMessage();msg["From"]="GRVUA <"+SENDER+">";msg["To"]=to;msg["Reply-To"]=SENDER;msg["Subject"]=subject
     if unsubscribe:
         msg["List-Unsubscribe"]="<"+unsubscribe+">"
-        body+= "\n\nYou received this because you confirmed your DeadlinePilot subscription.\nUnsubscribe: "+unsubscribe
+        body+= "\n\nYou received this because you confirmed your GRVUA subscription.\nUnsubscribe: "+unsubscribe
     msg.set_content(body)
     return msg
 
