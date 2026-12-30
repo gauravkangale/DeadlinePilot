@@ -12,6 +12,28 @@ assert.equal(vm.runInContext("minimumEnd('2027-01-02T15:20').getTime()",ctx),+ne
 
 assert.equal(vm.runInContext('timelineMinuteAt(430,100,960)',ctx),495);assert.equal(vm.runInContext('timelineMinuteAt(100,100,960)',ctx),0);assert.equal(vm.runInContext('timelineMinuteAt(1060,100,960)',ctx),1440);assert.equal(vm.runInContext('timelineMinuteAt(-5,100,960)',ctx),0);assert.equal(vm.runInContext('timelineMinuteLabel(495)',ctx),'08:15');assert.equal(vm.runInContext('timelineMinuteLabel(1440)',ctx),'24:00');console.log('Pointer time measurement assertions passed');
 
-vm.runInContext(src.slice(src.indexOf('function shiftedDateTime('),src.indexOf('function spinValue(')),ctx);assert.equal(vm.runInContext("shiftedDateTime('2027-01-02T23:59',1,'minute').getTime()",ctx),+new Date('2027-01-03T00:00'));assert.equal(vm.runInContext("shiftedDateTime('2027-01-02T15:21',-1,'hour',new Date('2027-01-02T15:21')).getTime()",ctx),+new Date('2027-01-02T15:21'));assert.equal(vm.runInContext("shiftedDateTime('2027-01-02T15:21',1,'hour').getTime()",ctx),+new Date('2027-01-02T16:21'));console.log('Inline time adjustment assertions passed');
-
-assert.equal(vm.runInContext("shiftedDateTime('2027-01-31T15:21',1,'month').getTime()",ctx),+new Date('2027-02-28T15:21'));assert.equal(vm.runInContext("shiftedDateTime('2028-02-29T15:21',1,'year').getTime()",ctx),+new Date('2029-02-28T15:21'));assert.equal(vm.runInContext("shiftedDateTime('2027-01-31T15:21',1,'day').getTime()",ctx),+new Date('2027-02-01T15:21'));console.log('Date wheel rollover assertions passed');
+vm.runInContext(src.slice(src.indexOf('function shiftedDateTime('),src.indexOf('function spinValue(')),ctx);
+function shift(base,steps,unit,minimum){
+ ctx.args=[base,steps,unit,minimum];return vm.runInContext('shiftedDateTime(args[0],args[1],args[2],args[3]?new Date(args[3]):null)?.getTime()??null',ctx);
+}
+function expect(base,steps,unit,expected,minimum){assert.equal(shift(base,steps,unit,minimum),expected===null?null:+new Date(expected),[base,steps,unit,expected,minimum].join(' '))}
+expect('2027-01-02T23:59',1,'minute','2027-01-02T23:00');
+expect('2027-01-02T04:00',-1,'minute','2027-01-02T04:59');
+expect('2027-01-02T04:58',5,'minute','2027-01-02T04:03');
+expect('2027-01-02T23:21',1,'hour','2027-01-02T00:21');
+expect('2027-01-02T00:21',-1,'hour','2027-01-02T23:21');
+expect('2027-01-02T15:21',-1,'hour',null,'2027-01-02T15:21');
+expect('2027-01-02T15:59',1,'minute',null,'2027-01-02T15:21');
+expect('2027-01-03T15:59',1,'minute','2027-01-03T15:00','2027-01-02T15:21');
+expect('2027-01-02T15:21',1,'hour','2027-01-02T16:21');
+expect('2027-12-31T15:21',1,'month','2027-01-31T15:21');
+expect('2027-01-31T15:21',-1,'month','2027-12-31T15:21');
+expect('2027-01-31T15:21',1,'month','2027-02-28T15:21');
+expect('2028-02-29T15:21',1,'year','2029-02-28T15:21');
+expect('2027-01-31T15:21',1,'day','2027-01-01T15:21');
+expect('2027-02-01T15:21',-1,'day','2027-02-28T15:21');
+expect('2028-02-29T15:21',1,'day','2028-02-01T15:21');
+expect('2027-02-01T15:21',-1,'day',null,'2027-03-01T00:00');
+expect('9999-01-01T15:21',1,'year',null);
+expect('1900-01-01T15:21',-1,'year',null);
+console.log('Independent wheel ranges: 19 assertions passed (minute/hour/day/month/year, leap dates, end minimum).');

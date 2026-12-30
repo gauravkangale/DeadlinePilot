@@ -357,15 +357,24 @@ function refreshDatePickers(){
  }
 }
 function shiftedDateTime(value,steps,unit,minimum=null){
- const d=new Date(value);if(!Number.isFinite(+d))return null;
- if(unit==='day')d.setDate(d.getDate()+steps);
- else if(unit==='month'||unit==='year'){
-  const day=d.getDate();d.setDate(1);
-  if(unit==='month')d.setMonth(d.getMonth()+steps);else d.setFullYear(d.getFullYear()+steps);
-  d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));
- }else d.setMinutes(d.getMinutes()+steps*(unit==='hour'?60:1),0,0);
- if(d.getFullYear()<1900||d.getFullYear()>9999)return null;
- return minimum&&+d<+minimum?new Date(+minimum):d;
+ const d=new Date(value);if(!Number.isFinite(+d)||!Number.isInteger(steps))return null;
+ let year=d.getFullYear(),month=d.getMonth(),day=d.getDate(),hour=d.getHours(),minute=d.getMinutes();
+ const wrap=(n,count)=>((n%count)+count)%count;
+ const daysIn=(y,m)=>new Date(y,m+1,0).getDate();
+ // Every wheel has its own range. Crossing its edge never carries into another field.
+ switch(unit){
+  case 'minute':minute=wrap(minute+steps,60);break;
+  case 'hour':hour=wrap(hour+steps,24);break;
+  case 'day':day=1+wrap(day-1+steps,daysIn(year,month));break;
+  case 'month':month=wrap(month+steps,12);day=Math.min(day,daysIn(year,month));break;
+  case 'year':year+=steps;if(year<1900||year>9999)return null;day=Math.min(day,daysIn(year,month));break;
+  default:return null;
+ }
+ if(year<1900||year>9999)return null;
+ const next=new Date(year,month,day,hour,minute,0,0);
+ // Reject invalid local times and blocked end times instead of changing other wheels.
+ if(next.getFullYear()!==year||next.getMonth()!==month||next.getDate()!==day||next.getHours()!==hour||next.getMinutes()!==minute||minimum&&+next<+minimum)return null;
+ return next;
 }
 function spinValue(d,u){return {day:d.getDate(),month:d.getMonth()+1,year:d.getFullYear(),hour:d.getHours(),minute:d.getMinutes()}[u]}
 function spinText(d,u){return u==='month'?d.toLocaleDateString('en-GB',{month:'short'}):String(spinValue(d,u)).padStart(u==='year'?4:2,'0')}
@@ -390,7 +399,7 @@ function addInlineTime(input,trigger){
  const makeSpin=unit=>{
   const spin=el('span',undefined,'dp-spin');spin.append(el('span','--','dp-spin-value'));const reel=el('span',undefined,'dp-wheel-window');reel.setAttribute('aria-hidden','true');reel.append(el('span',undefined,'dp-wheel-rotor'));spin.append(reel);spin.dataset.unit=unit;spin.tabIndex=0;spin.setAttribute('role','spinbutton');spin.setAttribute('aria-label',label+' '+unit);spin.setAttribute('aria-valuemin',unit==='year'?'1900':unit==='day'||unit==='month'?'1':'0');spin.setAttribute('aria-valuemax',{year:'9999',month:'12',day:'31',hour:'23',minute:'59'}[unit]);spin.setAttribute('aria-description','Scroll vertically or use up/down arrow keys to adjust '+unit);
   let accumulator=0,lastWheel=0,touchY=null;
-  function adjust(steps){const min=input.id==='end'?minimumEnd($('date').value):null;const base=input.value||localValue(min||new Date());const d=shiftedDateTime(base,steps,unit,min);if(!d)return;const next=localValue(d);if(next!==input.value){input.value=next;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}showTimeWheel(spin,input,d,unit,steps,min);}
+  function adjust(steps){const min=input.id==='end'?minimumEnd($('date').value):null;const base=input.value||localValue(min||new Date());const d=shiftedDateTime(base,steps,unit,min);if(!d){const current=new Date(base);if(Number.isFinite(+current))showTimeWheel(spin,input,current,unit,0,min);return}const next=localValue(d);if(next!==input.value){input.value=next;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}showTimeWheel(spin,input,d,unit,steps,min);}
   spin.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.ctrlKey)return;e.preventDefault();if(e.timeStamp-lastWheel>280)accumulator=0;lastWheel=e.timeStamp;accumulator=Math.max(-92,Math.min(92,accumulator-e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?120:1)));let n=Math.trunc(accumulator/46);if(n){accumulator-=n*46;adjust(n)}},{passive:false});
   spin.addEventListener('pointerleave',()=>{accumulator=0;hideTimeWheel()});
   spin.addEventListener('keydown',e=>{const n={ArrowUp:1,ArrowDown:-1,PageUp:5,PageDown:-5}[e.key];if(n!==undefined){e.preventDefault();adjust(n)}else if(e.key==='Enter'){e.preventDefault();trigger.click()}});
