@@ -33,22 +33,25 @@ The UI includes original drafting-inspired grid lines, pointer ink reveals, cyli
 
 ## Getting started
 
-Requires Python 3.10+ and Node.js for frontend tests. No API key or account is required.
+Requires Python 3.10+ and Node.js/npm. The local account preview uses the existing Firebase Google authentication provider; no Calendar or Gmail authorization is requested.
 
 ```sh
 git clone https://github.com/gauravkangale/DeadlinePilot.git
 cd DeadlinePilot
-python3 server.py
+npm ci
+npm run build:auth
+HOST=127.0.0.1 PORT=8087 python3 server.py
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Set `PORT` if you want another port.
+Open [http://localhost:8087/](http://localhost:8087/). Click the profile tile and personally choose your Google account. Local preview only: the existing workspace on port 8086 is unchanged.
 
 ### Architecture
 
 ```text
 Browser workspace
 ├── Schedule / Timeline / History / Time plan
-├── Local storage + validated JSON backups
+├── Verified Google identity + UID-scoped private SQLite storage
+├── Explicit validated JSON backup import/export
 └── Deterministic planner
     ├── Python (local server and CLI)
     └── JavaScript (Firebase static build)
@@ -62,6 +65,7 @@ Firebase serves a static build. The local server and CLI retain the Python plann
 python3 -m unittest -v
 node test_timeline.js
 node test_backup.js
+node test_account_ui.js
 python3 firebase/test_planner.py
 python3 firebase/build.py
 ```
@@ -70,7 +74,9 @@ The build outputs static files in `firebase/public`; generated files and credent
 
 ## Privacy & security
 
-Events are stored in the current browser, not a cloud database. JSON backups can be saved and restored locally, and existing event IDs are never overwritten during import. The hosted release uses restrictive security headers and no external API credentials or third-party frontend scripts.
+For this local-only account preview, the API requires a verified Firebase Google identity on every read/write and stores event records under that account UID in a restricted SQLite file on the Mac. Signing out clears the visible schedule and locks the UI; events from the old browser-local workspace are never imported automatically. Export a private JSON backup from the old workspace and explicitly import it after choosing the correct account. Existing records are never overwritten by import. The account preview does not sync event data online.
+
+The static build includes a future Firestore account-storage adapter and local draft owner-only rules in `firestore.rules`. Hosting and database provisioning/rule deployment require a separate explicit release; do not deploy this branch until the database rules have been verified and deployed first. The current hosted release is unchanged. Real Google account consent is performed by the user. Automated tests use synthetic accounts and do not create real accounts.
 
 See [SECURITY.md](SECURITY.md) for responsible vulnerability reporting.
 

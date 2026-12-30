@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == "google.com";
+    }
+    function validWorkspace() {
+      return request.resource.data.keys().hasOnly(["revision","events"])
+        && request.resource.data.keys().hasAll(["revision","events"])
+        && request.resource.data.events is list && request.resource.data.events.size() <= 5000
+        && request.resource.data.revision is int && request.resource.data.revision > 0;
+    }
+    match /users/{uid}/workspaces/schedule {
+      allow get: if isOwner(uid);
+      allow create: if isOwner(uid) && validWorkspace() && request.resource.data.revision == 1;
+      allow update: if isOwner(uid) && validWorkspace()
+        && request.resource.data.revision == resource.data.revision + 1;
+      allow list, delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "deadlinepilot-account-preview",
+  "private": true,
+  "scripts": {
+    "build:auth": "esbuild auth-client.js --bundle --format=iife --minify --outfile=auth-client.bundle.js"
+  },
+  "dependencies": {
+    "firebase": "^12.7.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.0"
+  }
+}

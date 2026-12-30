@@ -1,8 +1,9 @@
 from pathlib import Path
-import shutil
+import shutil, subprocess
 root = Path(__file__).resolve().parents[1]
 out = root / "firebase" / "public"
 out.mkdir(parents=True, exist_ok=True)
+subprocess.run(["npm", "run", "build:auth"], cwd=root, check=True)
 html = (root / "index.html").read_text()
 html = html.replace('<script defer src="/app.js"></script>', '<script defer src="/planner.js"></script><script defer src="/app.js"></script>')
 (out / "index.html").write_text(html)
@@ -13,4 +14,5 @@ js = js.replace(old, "async function api(path,data){return window.DeadlinePilotL
 (out / "app.js").write_text(js)
 shutil.copyfile(root / "style.css", out / "style.css")
 shutil.copyfile(root / "firebase" / "planner.js", out / "planner.js")
-print("Firebase static build generated (4 files).")
+shutil.copyfile(root / "auth-client.bundle.js", out / "auth-client.bundle.js")
+print("Firebase static build generated (5 files).")

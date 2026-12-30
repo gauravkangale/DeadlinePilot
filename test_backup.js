@@ -26,7 +26,7 @@ const getNode=id=>{
  if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',hidden:true,disabled:true,handlers:{},addEventListener(name,fn){this.handlers[name]=fn},close(){this.handlers.close?.()},click(){}});
  return nodes.get(id)
 };
-const ui=vm.createContext({URL,$:getNode,events:[{...a,title:'Edited locally'}],view:'schedule',render(){},runPlan(){},toast(){},persist(next){ui.events=next;return true}});
+const ui=vm.createContext({URL,$:getNode,events:[{...a,title:'Edited locally'}],view:'schedule',accountUser:{email:'owner@example.test'},requireAccount(){return true},render(){},runPlan(){},toast(){},persist(next){ui.events=next;return true}});
 vm.runInContext(helpers+'\n'+src.slice(src.indexOf('function parseWorkspaceBackup('),src.indexOf("$('workspace').addEventListener"))+'\n'+src.slice(src.indexOf("$('workspace-dialog').addEventListener('close',clearBackupPreview)"),src.indexOf("$('workspace-history').addEventListener")),ui);
 (async()=>{
  const file={size:100,text:async()=>pack([a,b,b])};
@@ -35,11 +35,11 @@ vm.runInContext(helpers+'\n'+src.slice(src.indexOf('function parseWorkspaceBacku
  assert.match(status.textContent,/1 new event · 2 existing or duplicate records skipped/);
  assert.equal(ui.events.length,1);assert.equal(confirm.disabled,false);
  getNode('workspace-import-cancel').handlers.click();assert.equal(ui.events.length,1);assert.equal(confirm.disabled,true);
- await input.handlers.change({target:{files:[file]}});confirm.handlers.click();
+ await input.handlers.change({target:{files:[file]}});await confirm.handlers.click();
  assert.equal(ui.events.length,2);assert.equal(ui.events[0].title,'Edited locally');assert.equal(ui.events[1].id,'b');
  await input.handlers.change({target:{files:[file]}});assert.equal(confirm.disabled,true);assert.match(status.textContent,/0 new events · 3 existing/);
  await input.handlers.change({target:{files:[{size:12,text:async()=>'{bad'}]}});assert.match(status.textContent,/not valid JSON/);assert.equal(ui.events.length,2);assert.equal(confirm.disabled,true);
  const c={...b,id:'c'};await input.handlers.change({target:{files:[{size:100,text:async()=>pack([c])}]}});
- ui.persist=()=>false;confirm.handlers.click();assert.match(status.textContent,/No records changed/);assert.equal(ui.events.length,2);
+ ui.persist=()=>false;await confirm.handlers.click();assert.match(status.textContent,/No records changed/);assert.equal(ui.events.length,2);
  console.log('15 import interaction assertions passed');
 })().catch(err=>{console.error(err);process.exitCode=1});

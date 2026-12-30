@@ -4,6 +4,7 @@ from pathlib import Path
 import json, time, os, threading
 from collections import deque
 from agent import plan, dt, connector_summary
+from account_store import verify_identity, load_events, save_events, AuthError, AuthUnavailable, RevisionConflict, MAX_BYTES
 
 ROOT = Path(__file__).resolve().parent
 REQUEST_LIMIT = 50_000
@@ -36,7 +37,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self' https://apis.google.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com; frame-src https://grv-dp.firebaseapp.com https://accounts.google.com; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         self.end_headers()
 
     def respond(self, status, payload):
@@ -46,7 +47,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         allowed = {"/":("index.html","text/html; charset=utf-8"), "/app.js":("app.js","text/javascript; charset=utf-8"),
-                   "/style.css":("style.css","text/css; charset=utf-8")}
+                   "/style.css":("style.css","text/css; charset=utf-8"), "/auth-client.bundle.js":("auth-client.bundle.js","text/javascript; charset=utf-8")}
+        if self.path == "/api/account/events":
+            return self.account_route(False)
         if self.path == "/health":
             return self.respond(200, {"status":"ok","agent":"DeadlinePilot"})
         if self.path not in allowed:
@@ -55,6 +58,35 @@ class Handler(BaseHTTPRequestHandler):
         data = (ROOT/name).read_bytes()
         self.response_headers(200, typ, len(data))
         self.wfile.write(data)
+
+    def account_route(self, write):
+        if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none"):
+            return self.respond(403, {"error":"Cross-site requests rejected"})
+        origin=self.headers.get("Origin")
+        if origin and origin != "http://" + self.headers.get("Host",""):
+            return self.respond(403, {"error":"Cross-site requests rejected"})
+        try:
+            uid=verify_identity(self.headers.get("Authorization"))
+            if not write:
+                return self.respond(200, load_events(uid))
+            if self.headers.get("Content-Type","").split(";")[0] != "application/json":
+                return self.respond(415, {"error":"JSON required"})
+            length=int(self.headers.get("Content-Length","0"))
+            if not 1<=length<=MAX_BYTES+4096: return self.respond(413, {"error":"Workspace too large or empty."})
+            payload=json.loads(self.rfile.read(length))
+            if not isinstance(payload,dict) or set(payload)!={"revision","events"}:
+                raise ValueError("Invalid workspace payload.")
+            return self.respond(200,save_events(uid,payload["revision"],payload["events"]))
+        except AuthError as exc: return self.respond(401,{"error":str(exc)})
+        except AuthUnavailable as exc: return self.respond(503,{"error":str(exc)})
+        except RevisionConflict: return self.respond(409,{"error":"Schedule changed elsewhere. Refresh before editing."})
+        except (ValueError,TypeError): return self.respond(400,{"error":"Invalid workspace data."})
+        except OSError: return self.respond(503,{"error":"Account storage is unavailable."})
+        except Exception: return self.respond(500,{"error":"Account storage is unavailable."})
+
+    def do_PUT(self):
+        if self.path != "/api/account/events": return self.respond(404,{"error":"Not found"})
+        return self.account_route(True)
 
     def do_POST(self):
         if self.path not in ("/api/plan", "/api/explain"):

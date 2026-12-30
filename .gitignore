@@ -9,3 +9,8 @@ __pycache__/
 firebase/public/
 .firebase/
 firebase-debug.log
+
+node_modules/
+auth-client.bundle.js
+*.sqlite3
+*.sqlite3-*
