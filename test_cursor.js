@@ -12,7 +12,11 @@ const context={document:doc,$:id=>id==='theme'?{addEventListener:noop}:canvas,ma
 vm.runInNewContext(code,context);
 const pointer={button:0,pointerType:'mouse',clientX:250,clientY:170,target:{closest:()=>null}};
 function frame(t){time=t;const fn=callback;callback=null;stamps=[];squares=[];if(fn)fn()}
-handlers.get('pointerdown')(pointer);frame(120);assert.equal(stamps.length,1);assert.deepEqual(stamps[0].origin,[250,170]);const initial=stamps[0].w;assert.ok(squares.at(-1).w<8);
-handlers.get('pointerup')();frame(230);assert.equal(stamps.length,1);assert.ok(stamps[0].w>initial);assert.ok(squares.at(-1).w>5);
-frame(850);assert.equal(stamps.length,0);const final=squares.at(-1).w;frame(950);assert.equal(stamps.length,0);assert.ok(Math.abs((squares.at(-1)?.w??final)-8)<.05);assert.equal(callback,null);
-console.log('Cursor tap: expanding square stamp, press/release, exact origin, expiry passed.');
+handlers.get('pointerdown')(pointer);frame(120);assert.equal(stamps.length,0);assert.equal(squares.length,1);assert.ok(squares[0].w<8);assert.ok(Math.abs(squares[0].x+squares[0].w/2-250)<1);
+frame(180);assert.equal(squares[0].w,4.5);assert.equal(callback,null);
+handlers.get('pointerup')();frame(250);assert.ok(squares[0].w>8);assert.equal(stamps.length,0);
+frame(450);assert.equal(squares[0].w,8);assert.equal(callback,null);
+// A tap shorter than a display frame still gives visible feedback.
+time=500;handlers.get('pointerdown')(pointer);time=505;handlers.get('pointerup')();
+frame(540);assert.ok(squares[0].w<8);frame(660);assert.ok(squares[0].w>8);frame(810);assert.equal(squares[0].w,8);assert.equal(callback,null);
+console.log('Cursor tap: compression, bounded rebound, quick taps, exact origin, no detached visuals, expiry passed.');
