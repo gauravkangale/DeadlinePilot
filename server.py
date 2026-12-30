@@ -4,7 +4,8 @@ from pathlib import Path
 import json, time, os, threading
 from collections import deque
 from agent import plan, dt, connector_summary
-from account_store import verify_identity, load_events, save_events, AuthError, AuthUnavailable, RevisionConflict, MAX_BYTES
+from newsletter import subscribe, apply_token
+from account_store import verify_identity, load_events, save_events, load_migration, finish_migration, AuthError, AuthUnavailable, RevisionConflict, MAX_BYTES
 
 ROOT = Path(__file__).resolve().parent
 REQUEST_LIMIT = 50_000
@@ -37,7 +38,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self' https://apis.google.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com; frame-src https://grv-dp.firebaseapp.com https://accounts.google.com; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self' https://apis.google.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com; frame-src https://grv-dp.firebaseapp.com https://accounts.google.com; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         self.end_headers()
 
     def respond(self, status, payload):
@@ -48,7 +49,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         allowed = {"/":("index.html","text/html; charset=utf-8"), "/app.js":("app.js","text/javascript; charset=utf-8"),
                    "/style.css":("style.css","text/css; charset=utf-8"), "/contact-pixel-mask.svg":("contact-pixel-mask.svg","image/svg+xml"), "/auth-client.bundle.js":("auth-client.bundle.js","text/javascript; charset=utf-8")}
-        if self.path == "/api/account/events":
+        if self.path == "/newsletter":
+            data=(ROOT/"newsletter-action.html").read_bytes();self.response_headers(200,"text/html; charset=utf-8",len(data));self.wfile.write(data);return
+        if self.path == "/newsletter-action.js":
+            data=(ROOT/"newsletter-action.js").read_bytes();self.response_headers(200,"text/javascript; charset=utf-8",len(data));self.wfile.write(data);return
+        if self.path in ("/api/account/events", "/api/account/migration"):
             return self.account_route(False)
         if self.path == "/health":
             return self.respond(200, {"status":"ok","agent":"DeadlinePilot"})
@@ -68,12 +73,15 @@ class Handler(BaseHTTPRequestHandler):
         try:
             uid=verify_identity(self.headers.get("Authorization"))
             if not write:
-                return self.respond(200, load_events(uid))
+                return self.respond(200, load_migration(uid) if self.path == "/api/account/migration" else load_events(uid))
             if self.headers.get("Content-Type","").split(";")[0] != "application/json":
                 return self.respond(415, {"error":"JSON required"})
             length=int(self.headers.get("Content-Length","0"))
             if not 1<=length<=MAX_BYTES+4096: return self.respond(413, {"error":"Workspace too large or empty."})
             payload=json.loads(self.rfile.read(length))
+            if self.path == "/api/account/migration":
+                if not isinstance(payload,dict) or set(payload)!={"revision"}: raise ValueError("Invalid migration payload.")
+                return self.respond(200,finish_migration(uid,payload["revision"]))
             if not isinstance(payload,dict) or set(payload)!={"revision","events"}:
                 raise ValueError("Invalid workspace payload.")
             return self.respond(200,save_events(uid,payload["revision"],payload["events"]))
@@ -85,10 +93,36 @@ class Handler(BaseHTTPRequestHandler):
         except Exception: return self.respond(500,{"error":"Account storage is unavailable."})
 
     def do_PUT(self):
-        if self.path != "/api/account/events": return self.respond(404,{"error":"Not found"})
+        if self.path not in ("/api/account/events", "/api/account/migration"): return self.respond(404,{"error":"Not found"})
         return self.account_route(True)
 
+    def newsletter_route(self):
+        if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none"):
+            return self.respond(403, {"error":"Cross-site requests rejected"})
+        origin = self.headers.get("Origin")
+        if origin and origin != "http://" + self.headers.get("Host",""):
+            return self.respond(403, {"error":"Cross-site requests rejected"})
+        if self.headers.get("Content-Type","").split(";")[0] != "application/json":
+            return self.respond(415, {"error":"JSON required"})
+        try:
+            length = int(self.headers.get("Content-Length","0"))
+            if not 1 <= length <= 1024:
+                return self.respond(413, {"error":"Invalid subscription request"})
+            payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/newsletter/action":
+                if not isinstance(payload,dict) or set(payload)!={"kind","token"}:raise ValueError("Invalid request.")
+                return self.respond(200,apply_token(payload["kind"],payload["token"]))
+            if not isinstance(payload, dict) or set(payload) != {"email","consent"}:
+                raise ValueError("Invalid subscription request.")
+            return self.respond(200, subscribe(payload["email"],payload["consent"]))
+        except (ValueError,TypeError):
+            return self.respond(400, {"error":"Enter a valid email and consent to updates."})
+        except Exception:
+            return self.respond(503, {"error":"Subscription storage unavailable."})
+
     def do_POST(self):
+        if self.path in ("/api/newsletter/subscribe","/api/newsletter/action"):
+            return self.newsletter_route()
         if self.path not in ("/api/plan", "/api/explain"):
             return self.respond(404, {"error":"Not found"})
         if self.headers.get("Content-Type","").split(";")[0] != "application/json":

@@ -17,7 +17,8 @@ service cloud.firestore {
       allow create: if isOwner(uid) && validWorkspace() && request.resource.data.revision == 1;
       allow update: if isOwner(uid) && validWorkspace()
         && request.resource.data.revision == resource.data.revision + 1;
-      allow list, delete: if false;
+      allow delete: if isOwner(uid) && request.auth.token.auth_time >= request.time.toMillis() / 1000 - 300;
+      allow list: if false;
     }
     match /{document=**} { allow read, write: if false; }
   }

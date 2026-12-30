@@ -25,7 +25,7 @@ DeadlinePilot brings scheduling, deadlines, and actual time into a single archit
 |---|---|
 | **Schedule** | Quick capture, scrollable weeks, live countdowns, event search and filters |
 | **Timeline** | 24-hour ruler, layered events, precise hover measurement and event details |
-| **History** | Complete, delete, and restore entries |
+| **History** | Complete, delete, and restore entries; elapsed events stay visible until acted on |
 | **Time plan** | Deterministic allocation of existing preparation estimates |
 | **Local workspace** | Import and export private backups without overwriting existing records |
 
@@ -43,14 +43,14 @@ npm run build:auth
 HOST=127.0.0.1 PORT=8087 python3 server.py
 ```
 
-Open [http://localhost:8087/](http://localhost:8087/). Click the profile tile and personally choose your Google account. Your local development schedule is independent from your hosted account schedule.
+Open [http://localhost:8087/](http://localhost:8087/). Use the planner without signing in. Guest events stay in that browser; sign in with Google to move them into your private cloud workspace. The local preview and hosted site use the same Firebase account storage. An existing authenticated local SQLite workspace migrates once; its original private copy remains on the Mac as a backup.
 
 ### Architecture
 
 ```text
 Browser workspace
 ├── Schedule / Timeline / History / Time plan
-├── Verified Google identity + UID-scoped storage (SQLite locally / Firestore hosted)
+├── Guest browser storage → verified Google identity → UID-scoped Firestore
 ├── Explicit validated JSON backup import/export
 └── Deterministic planner
     ├── Python (local server and CLI)
@@ -66,6 +66,9 @@ python3 -m unittest -v
 node test_timeline.js
 node test_backup.js
 node test_account_ui.js
+node test_cloud_sync.mjs
+node test_elapsed.js
+node test_event_action.js
 node test_motion.js
 node test_theme.js
 node test_cursor.js
@@ -78,12 +81,16 @@ The build outputs static files in `firebase/public`; generated files and credent
 
 ## Privacy & security
 
-The hosted workspace stores events in Cloud Firestore under the signed-in Google account's UID. Owner-only rules require verified Google identity for every access; other accounts and signed-out visitors cannot read or change the schedule. The local server uses a restricted UID-scoped SQLite file instead. Signing out clears the visible schedule and locks the UI. No Calendar or Gmail access is requested.
+The hosted workspace stores events in Cloud Firestore under the signed-in Google account's UID. Owner-only rules require verified Google identity for every access; other accounts and signed-out visitors cannot read or change the schedule. Guest mode uses browser-local storage and never writes to Firestore until sign-in. Sign-in merges missing guest events without overwriting existing cloud records, then removes the guest copy after success. Signing out clears the visible private cloud schedule and opens the local guest workspace. No Calendar or Gmail access is requested for Google sign-in.
 
-Previous browser-local events are not uploaded automatically. On the same browser and original site, open [legacy backup](https://dp.grvua.me/legacy-backup.html) (or [Firebase-domain legacy backup](https://grv-dp.web.app/legacy-backup.html)), download your private JSON, then sign in and deliberately import it through Local Workspace. Local development events likewise require an explicit export/import. The import preserves existing event IDs.
+Previous legacy browser-local events are not read automatically; only events created using the new guest workspace are synced on sign-in. On the same browser and original site, open [legacy backup](https://dp.grvua.me/legacy-backup.html) (or [Firebase-domain legacy backup](https://grv-dp.web.app/legacy-backup.html)), download your private JSON, then sign in and deliberately import it through Local Workspace. Existing authenticated preview events migrate once to the same Google account, retaining the local backup. The import preserves existing event IDs.
 
 The hosted release runs on Firebase's no-cost Spark plan. Deploy the restrictive Firestore rules before Hosting, and only from the intended project. Real Google account consent is performed by the user.
 
+
+### Newsletter
+
+The local Python server includes a double-opt-in newsletter with an HTML confirmation template, owner-only broadcast CLI, and separate subscriber storage. Gmail app-password setup is performed locally by the owner; credentials and subscriber data stay outside Git. The free Firebase static edition disables subscriptions until a secure public mail backend is configured. It does not collect addresses or send email.
 
 See [SECURITY.md](SECURITY.md) for responsible vulnerability reporting.
 

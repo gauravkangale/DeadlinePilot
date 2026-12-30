@@ -42,23 +42,62 @@ $('clear-day').addEventListener('click',()=>{selectedDay=null;render();$('agenda
 function showEvent(e){if(!requireAccount())return;
  const dialog=$('event-dialog');$('event-dialog-title').textContent=e.title;$('event-dialog-category').textContent=e.category||'Deadline';
  const details=$('event-dialog-details');details.replaceChildren();
- const parts=[['Date',new Date(e.date).toLocaleDateString([], {weekday:'long',month:'long',day:'numeric',year:'numeric'})],['Time',rangeText(e)],['Duration',eventEnd(e)>eventStart(e)?durationLabel(eventEnd(e)-eventStart(e)):'Single deadline'],['Preparation',e.effort>0?e.effort+' hours':'Not estimated'],['Priority',e.priority===5?'High':e.priority===1?'Low':'Normal'],['Status',e.status==='active'?(isOverdue(e)?'Overdue':'Scheduled'):e.status==='completed'?'Completed':'Deleted']];
+ const parts=[['Date',new Date(e.date).toLocaleDateString([], {weekday:'long',month:'long',day:'numeric',year:'numeric'})],['Time',rangeText(e)],['Duration',eventEnd(e)>eventStart(e)?durationLabel(eventEnd(e)-eventStart(e)):'Single deadline'],['Preparation',e.effort>0?e.effort+' hours':'Not estimated'],['Priority',e.priority===5?'High':e.priority===1?'Low':'Normal'],['Status',e.status==='active'?(isOverdue(e)?(eventEnd(e)>eventStart(e)?'Ended':'Overdue'):'Scheduled'):e.status==='completed'?'Completed':'Deleted']];
  for(const [name,value] of parts){const d=el('div',undefined,'dialog-detail');d.append(el('span',name),el('strong',value));details.append(d)}
  if(typeof e.location==='string'&&e.location.trim()){const d=el('div',undefined,'dialog-detail');d.append(el('span','Location / platform'),el('strong',e.location));details.append(d)}
  if(typeof e.notes==='string'&&e.notes.trim()){const d=el('div',undefined,'dialog-note');d.append(el('span','Notes'),el('p',e.notes));details.append(d)}
  if(safeLink(e.link)){let a=el('a','Open event link','dialog-link');a.href=safeLink(e.link);a.target='_blank';a.rel='noopener noreferrer';details.append(a)}
  const actions=$('event-dialog-actions');actions.replaceChildren();const add=(label,kind,fn)=>{const b=el('button',label,kind);b.type='button';b.addEventListener('click',()=>{dialog.close();fn()});actions.append(b)};
- if(e.status==='active'){add('Edit event','secondary',()=>beginEdit(e));add('Mark complete','primary',()=>moveEvent(e.id,'completed'))}else{add('Restore to agenda','primary',()=>moveEvent(e.id,'active'))}
+ if(e.status==='active'){add('Edit event','secondary',()=>beginEdit(e));add('Mark complete','primary',()=>requestMoveEvent(e.id,'completed'))}else{add('Restore to agenda','primary',()=>moveEvent(e.id,'active'));if(e.status==='deleted')add('Delete permanently','secondary',()=>requestErase('event',e.id))}
  dialog.showModal();$('close-event-dialog').focus();
 }
 $('close-event-dialog').addEventListener('click',()=>$('event-dialog').close());
 $('event-dialog').addEventListener('click',e=>{if(e.target===$('event-dialog'))$('event-dialog').close()});
-let accountUser=null, accountReady=false, accountEpoch=0, accountRevision=0, accountSaving=false;
-function requireAccount(){if(accountReady&&accountUser)return true;openAccount();return false}
+let accountUser=null, accountReady=false, accountEpoch=0, accountRevision=0, accountSaving=false, guestReady=false, guestRaw=null;
+const GUEST_KEY='deadlinepilot.guest.v1';
+function workspaceReady(){return !!(accountReady&&accountUser||guestReady&&!accountUser)}
+function requireAccount(){if(workspaceReady())return true;openAccount('Workspace is not ready. Retry or use Google sign-in.');return false}
+function readGuest(){
+ const raw=localStorage.getItem(GUEST_KEY);if(raw===null)return {raw:null,owner:null,events:[]};
+ const data=JSON.parse(raw);
+ if(!data||data.version!==1||data.owner!==null&&typeof data.owner!=='string')throw Error('Invalid local workspace.');
+ return {raw,owner:data.owner,events:parseWorkspaceBackup(JSON.stringify({format:'deadlinepilot.workspace.v1',events:data.events}))};
+}
+function writeGuest(records,owner=null){
+ const value=JSON.stringify({version:1,owner,events:records});
+ if(records.length>5000||new TextEncoder().encode(value).length>700000)throw Error('Local workspace size limit exceeded.');
+ localStorage.setItem(GUEST_KEY,value);return value;
+}
+function withGuestLock(fn){
+ return typeof navigator!=='undefined'&&navigator.locks?.request?navigator.locks.request('deadlinepilot-guest-storage',fn):Promise.resolve().then(fn);
+}
+async function transferGuest(user,data,epoch){
+ return withGuestLock(async()=>{
+  if(epoch!==accountEpoch||accountUser!==user)return data;
+  const local=readGuest();
+  // A partially transferred workspace can only be retried by its original selected account.
+  if(local.owner&&local.owner!==user.uid)return data;
+  if(!local.events.length){if(local.raw!==null&&local.owner===user.uid)localStorage.removeItem(GUEST_KEY);return data}
+  const claimed=local.owner===user.uid?local.raw:writeGuest(local.events,user.uid);
+  if(epoch!==accountEpoch||accountUser!==user||localStorage.getItem(GUEST_KEY)!==claimed)throw Error('Local workspace changed; retry.');
+  const result=await accountService.mergeGuest(user,local.events);
+  // Delete only the exact source after the server transaction succeeds.
+  if(localStorage.getItem(GUEST_KEY)===claimed)localStorage.removeItem(GUEST_KEY);
+  return result;
+ });
+}
 async function persist(next){
- if(!requireAccount()||accountSaving){$('form-error').textContent='Sign in or wait for your previous save.';return false}
+ if(!requireAccount()||accountSaving){$('form-error').textContent='Wait for your previous save.';return false}
  const user=accountUser,epoch=accountEpoch;accountSaving=true;
  try{
+  if(!user){
+   return await withGuestLock(()=>{
+    if(epoch!==accountEpoch||accountUser||!guestReady)return false;
+    const current=readGuest();
+    if(current.owner||current.raw!==guestRaw){$('form-error').textContent='Local workspace changed in another tab. Refresh and retry.';toast('Local workspace changed. Refresh and try again.');return false}
+    guestRaw=writeGuest(next);events=next;return true;
+   });
+  }
   const result=await window.DeadlinePilotAuth.write(user,accountRevision,next);
   if(epoch!==accountEpoch||user!==accountUser)return false;
   accountRevision=result.revision;events=next;return true;
@@ -66,7 +105,7 @@ async function persist(next){
   if(epoch!==accountEpoch||user!==accountUser)return false;
   if(err?.status===401){clearAccount();openAccount('Your Google session expired. Sign in again.')}
   else if(err?.status===409){$('form-error').textContent='Schedule changed elsewhere. Reload your account and try again.';openAccount('Your schedule changed elsewhere. Retry connection to reload it.')}
-  else {$('form-error').textContent='Could not save privately. Your changes were not saved.';toast('Could not save your account schedule.')}
+  else {const reason=!user?'Local storage unavailable. Your data was not changed.':err?.status===403?'Storage access denied.':err?.status===400?'Invalid event data.':err?.status===413?'Workspace size limit exceeded.':'Storage connection unavailable.';$('form-error').textContent=reason+' Your changes were not saved.';toast(reason)}
   return false;
  }finally{if(epoch===accountEpoch)accountSaving=false}
 }
@@ -77,11 +116,79 @@ $('dismiss-toast').addEventListener('click',closeToast);$('toast').addEventListe
 function updateMetric(id,n){const node=$(id),value=String(n);if(node.textContent===value)return;node.textContent=value;node.classList.remove('metric-tick');requestAnimationFrame(()=>node.classList.add('metric-tick'))}
 function refreshControls(){for(const b of document.querySelectorAll('[data-filter]')){const active=b.dataset.filter===filter;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}for(const b of document.querySelectorAll('[data-history]')){const active=b.dataset.history===historyFilter;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active))}for(const b of document.querySelectorAll('[data-metric]')){const active=((view==='schedule'||view==='timeline')&&b.dataset.metric===filter)||(view==='history'&&historyFilter==='completed'&&b.dataset.metric==='completed');b.setAttribute('aria-pressed',String(active))}}
 function iconButton(kind,label,fn){let b=el('button',undefined,kind);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[kind]+'</svg>';b.addEventListener('click',fn);return b}
-async function updateEvent(id,changes){const before=events.find(x=>x.id===id);if(!before)return;const candidate={...before,...changes};const next=events.map(x=>x.id===id?candidate:x);if(!await persist(next))return;highlightId=id;render();if(view==='plan')runPlan();return before}
-async function moveEvent(id,status){const before=await updateEvent(id,{status,changedAt:new Date().toISOString()});if(!before)return;toast(status==='completed'?'Marked complete':status==='deleted'?'Event moved to deleted history':'Restored to schedule',()=>updateEvent(id,{status:before.status,changedAt:before.changedAt}));if(editId===id)resetForm();if(document.activeElement===document.body){$(view==='history'?'history-heading':'agenda-heading').focus({preventScroll:true})}}
+function animateEventExit(id){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return Promise.resolve();
+ const root=view==='history'?$('history'):$('agenda');
+ const row=[...root.querySelectorAll('[data-event-id]')].find(n=>n.dataset.eventId===id);
+ if(!row||typeof row.getAnimations!=='function')return Promise.resolve();
+ const pieces=[row],prev=row.previousElementSibling,next=row.nextElementSibling;
+ if(prev?.classList.contains('day')&&(!next||next.classList.contains('day')))pieces.unshift(prev);
+ // One coordinated paper wipe, preserving the existing undo arrival effect.
+ for(const node of pieces){node.inert=true;node.classList.remove('event-arrive');node.classList.add('event-exit')}
+ const animations=pieces.flatMap(node=>node.getAnimations({subtree:true})).filter(a=>a.animationName==='inkWithdraw');
+ return Promise.allSettled(animations.map(a=>a.finished));
+}
+async function updateEvent(id,changes,options={}){
+ const before=events.find(x=>x.id===id);if(!before)return;
+ const candidate={...before,...changes},next=events.map(x=>x.id===id?candidate:x),epoch=accountEpoch;
+ if(!await persist(next))return;
+ options.committed?.();
+ if(options.animate)await animateEventExit(id);
+ if(epoch!==accountEpoch)return;
+ highlightId=id;render();if(view==='plan')runPlan();return before
+}
+// Event rows move after a status update. Ignore repeated pointer activation
+// during the brief reflow so an adjacent row cannot inherit the original tap.
+let eventMoveInFlight=false,eventMoveUntil=0;
+async function moveEvent(id,status,options={}){
+ const current=events.find(e=>e.id===id);
+ if(!current||current.status===status||eventMoveInFlight||performance.now()<eventMoveUntil)return;
+ eventMoveInFlight=true;
+ try{
+  const before=await updateEvent(id,{status,changedAt:new Date().toISOString()},options);
+  if(!before)return false;
+  toast(status==='completed'?'Marked complete: '+before.title:status==='deleted'?'Event moved to deleted history: '+before.title:'Restored: '+before.title,()=>updateEvent(id,{status:before.status,changedAt:before.changedAt}));
+  if(editId===id)resetForm();
+  if(document.activeElement===document.body)$(view==='history'?'history-heading':'agenda-heading').focus({preventScroll:true});
+  return true;
+ }finally{eventMoveUntil=performance.now()+500;eventMoveInFlight=false}
+}
+// Completing or moving to deleted history is reversible: animate after a successful save.
+function requestMoveEvent(id,status){
+ if(!requireAccount()||accountSaving||eventMoveInFlight||performance.now()<eventMoveUntil)return;
+ const event=events.find(e=>e.id===id);
+ if(!event||event.status===status||!['completed','deleted'].includes(status))return;
+ return moveEvent(id,status,{animate:true});
+}
 function empty(parent,title,desc){const box=el('div',undefined,'empty'),inside=el('div'),ico=el('div',undefined,'empty-icon');ico.innerHTML='<svg viewBox="0 0 24 24">'+icons.calendar+'</svg>';inside.append(ico,el('h3',title),el('p',desc));box.append(inside);parent.append(box)}
-function row(e,isHistory){const d=new Date(e.date),r=el('article',undefined,'event'),date=el('div',undefined,'date-box');r.dataset.eventId=e.id;if(e.id===highlightId)r.classList.add('event-arrive');if(e.status==='active'&&isOverdue(e))r.classList.add('event-overdue');date.append(el('strong',String(d.getDate()).padStart(2,'0')),el('span',d.toLocaleDateString(undefined,{month:'short'}).toUpperCase()));const info=el('div'),meta=el('div',undefined,'event-meta');const title=el('button',e.title,'event-title');title.type='button';title.setAttribute('aria-label','View details: '+e.title);title.addEventListener('click',()=>showEvent(e));info.append(title);meta.append(el('span',rangeText(e),'event-time'),el('span',e.category||'Deadline','badge'));if(eventEnd(e)>+d)meta.append(el('span',durationLabel(eventEnd(e)-+d),'duration-pill'));if(e.status==='active'&&isOverdue(e))meta.append(el('span','Overdue','badge late'));else if(e.status==='active'&&+d<=Date.now())meta.append(el('span','In progress','badge progress'));if(isHistory&&dateValid(e.changedAt))meta.append(el('span',(e.status==='completed'?'Completed ':'Deleted ')+new Date(e.changedAt).toLocaleString()));if(e.priority===5)meta.append(el('span','High priority','badge high-priority'));if(typeof e.location==='string'&&e.location.trim())meta.append(el('span',e.location,'event-location'));if(e.effort>0)meta.append(el('span',e.effort+'h prep'));if(safeLink(e.link)){let a=el('a','Open link ↗');a.href=safeLink(e.link);a.target='_blank';a.rel='noopener noreferrer';meta.append(a)}info.append(meta);const actions=el('div',undefined,'event-actions');if(isHistory){actions.append(iconButton('restore','Restore '+e.title,()=>moveEvent(e.id,'active')));if(e.status==='completed')actions.append(iconButton('delete','Delete '+e.title,()=>moveEvent(e.id,'deleted')))}else{actions.append(iconButton('check','Mark complete: '+e.title,()=>moveEvent(e.id,'completed')),iconButton('edit','Edit '+e.title,()=>beginEdit(e)),iconButton('delete','Delete '+e.title,()=>moveEvent(e.id,'deleted')))}r.append(date,info,actions);return r}
-function render(){let now=Date.now(),active=events.filter(e=>e.status==='active'),completed=events.filter(e=>e.status==='completed');updateMetric('upcoming',active.length);$('nav-count').textContent=active.length;updateMetric('week',active.filter(e=>!isOverdue(e,now)&&+new Date(e.date)<=now+7*864e5).length);updateMetric('complete-count',completed.length);updateMetric('overdue',active.filter(e=>isOverdue(e,now)).length);refreshControls();renderWeek();renderFocus();const q=$('search').value.trim().toLowerCase();active=active.filter(e=>(!selectedDay||onDay(e,new Date(selectedDay+'T00:00')))&&(!q||e.title.toLowerCase().includes(q)||(e.category||'').toLowerCase().includes(q)||(typeof e.location==='string'&&e.location.toLowerCase().includes(q))||(typeof e.notes==='string'&&e.notes.toLowerCase().includes(q)))&&(filter==='all'||(filter==='late'?isOverdue(e,now):!isOverdue(e,now)&&+new Date(e.date)<=now+7*864e5))).sort((a,b)=>+new Date(a.date)-+new Date(b.date));$('schedule-count').textContent=active.length+' event'+(active.length===1?'':'s');$('agenda').replaceChildren();let prior='';for(const e of active){const day=new Date(e.date).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});if(day!==prior){$('agenda').append(el('div',day,'day'));prior=day}$('agenda').append(row(e,false))}if(!active.length)empty($('agenda'),!accountReady?'Schedule locked':q||filter!=='all'||selectedDay?'No matching events':'Your schedule is clear',!accountReady?'Sign in using your profile tile.':q||filter!=='all'||selectedDay?'Try another date, filter or search.':'Add your first event using Quick Capture.');$('history').replaceChildren();const past=events.filter(e=>e.status===historyFilter).sort((a,b)=>+new Date(b.changedAt||b.date)-+new Date(a.changedAt||a.date));for(const e of past)$('history').append(row(e,true));if(!past.length)empty($('history'),'Nothing here yet',historyFilter==='completed'?'Completed events will appear here automatically.':'Deleted events remain here and can be restored.');highlightId=null;updateTiming();if(view==='timeline')renderTimeline()}
+// Time passage is a display state, never a completion or deletion.
+function eventTimeState(e,now=Date.now()){
+ if(e.status!=='active')return '';
+ if(isOverdue(e,now))return eventEnd(e)>eventStart(e)?'ended':'overdue';
+ return eventStart(e)<=now?'running':'upcoming';
+}
+function applyEventTimeState(row,meta,e,now=Date.now()){
+ const state=eventTimeState(e,now);if(row.dataset.timeState===state)return;
+ row.dataset.timeState=state;row.classList.toggle('event-overdue',state==='ended'||state==='overdue');
+ const old=meta.querySelector('[data-time-state]');
+ if(old)old.remove();
+ if(state==='upcoming'||!state)return;
+ const badge=el('span',state==='ended'?'Ended':state==='overdue'?'Overdue':'In progress',state==='running'?'badge progress':'badge late elapsed-badge');
+ badge.dataset.timeState=state;
+ const anchor=meta.querySelector('.duration-pill')||meta.querySelector('.badge');
+ if(anchor)anchor.after(badge);else meta.append(badge);
+}
+function refreshScheduledTimeStates(now=Date.now()){
+ if(!workspaceReady())return;
+ const active=new Map(events.filter(e=>e.status==='active').map(e=>[e.id,e]));
+ for(const row of $('agenda').querySelectorAll('[data-event-id]')){
+  const event=active.get(row.dataset.eventId),meta=row.querySelector('.event-meta');
+  if(event&&meta&&!row.inert)applyEventTimeState(row,meta,event,now);
+ }
+ updateMetric('overdue',[...active.values()].filter(e=>isOverdue(e,now)).length);
+}
+function row(e,isHistory){const d=new Date(e.date),r=el('article',undefined,'event'),date=el('div',undefined,'date-box');r.dataset.eventId=e.id;if(e.id===highlightId)r.classList.add('event-arrive');date.append(el('strong',String(d.getDate()).padStart(2,'0')),el('span',d.toLocaleDateString(undefined,{month:'short'}).toUpperCase()));const info=el('div'),meta=el('div',undefined,'event-meta');const title=el('button',e.title,'event-title');title.type='button';title.setAttribute('aria-label','View details: '+e.title);title.addEventListener('click',()=>showEvent(e));info.append(title);meta.append(el('span',rangeText(e),'event-time'),el('span',e.category||'Deadline','badge'));if(eventEnd(e)>+d)meta.append(el('span',durationLabel(eventEnd(e)-+d),'duration-pill'));if(!isHistory)applyEventTimeState(r,meta,e);if(isHistory&&dateValid(e.changedAt))meta.append(el('span',(e.status==='completed'?'Completed ':'Deleted ')+new Date(e.changedAt).toLocaleString()));if(e.priority===5)meta.append(el('span','High priority','badge high-priority'));if(typeof e.location==='string'&&e.location.trim())meta.append(el('span',e.location,'event-location'));if(e.effort>0)meta.append(el('span',e.effort+'h prep'));if(safeLink(e.link)){let a=el('a','Open link ↗');a.href=safeLink(e.link);a.target='_blank';a.rel='noopener noreferrer';meta.append(a)}info.append(meta);const actions=el('div',undefined,'event-actions');if(isHistory){actions.append(iconButton('restore','Restore '+e.title,()=>moveEvent(e.id,'active')));if(e.status==='completed')actions.append(iconButton('delete','Delete '+e.title,()=>requestMoveEvent(e.id,'deleted')));else if(e.status==='deleted')actions.append(iconButton('delete','Permanently delete '+e.title,()=>requestErase('event',e.id)))}else{actions.append(iconButton('check','Mark complete: '+e.title,()=>requestMoveEvent(e.id,'completed')),iconButton('edit','Edit '+e.title,()=>beginEdit(e)),iconButton('delete','Delete '+e.title,()=>requestMoveEvent(e.id,'deleted')))}r.append(date,info,actions);return r}
+function render(){let now=Date.now(),active=events.filter(e=>e.status==='active'),completed=events.filter(e=>e.status==='completed');updateMetric('upcoming',active.length);$('nav-count').textContent=active.length;updateMetric('week',active.filter(e=>!isOverdue(e,now)&&+new Date(e.date)<=now+7*864e5).length);updateMetric('complete-count',completed.length);updateMetric('overdue',active.filter(e=>isOverdue(e,now)).length);refreshControls();renderWeek();renderFocus();const q=$('search').value.trim().toLowerCase();active=active.filter(e=>(!selectedDay||onDay(e,new Date(selectedDay+'T00:00')))&&(!q||e.title.toLowerCase().includes(q)||(e.category||'').toLowerCase().includes(q)||(typeof e.location==='string'&&e.location.toLowerCase().includes(q))||(typeof e.notes==='string'&&e.notes.toLowerCase().includes(q)))&&(filter==='all'||(filter==='late'?isOverdue(e,now):!isOverdue(e,now)&&+new Date(e.date)<=now+7*864e5))).sort((a,b)=>+new Date(a.date)-+new Date(b.date));$('schedule-count').textContent=active.length+' event'+(active.length===1?'':'s');$('agenda').replaceChildren();let prior='';for(const e of active){const day=new Date(e.date).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});if(day!==prior){$('agenda').append(el('div',day,'day'));prior=day}$('agenda').append(row(e,false))}if(!active.length)empty($('agenda'),!workspaceReady()?'Schedule locked':q||filter!=='all'||selectedDay?'No matching events':'Your schedule is clear',!workspaceReady()?'Connect your account or reopen the local workspace.':q||filter!=='all'||selectedDay?'Try another date, filter or search.':'Add your first event using Quick Capture.');$('history').replaceChildren();const past=events.filter(e=>e.status===historyFilter).sort((a,b)=>+new Date(b.changedAt||b.date)-+new Date(a.changedAt||a.date));for(const e of past)$('history').append(row(e,true));if(!past.length)empty($('history'),'Nothing here yet',historyFilter==='completed'?'Completed events will appear here automatically.':'Deleted events remain here and can be restored.');highlightId=null;updateTiming();if(view==='timeline')renderTimeline()}
 function nextActive(now=Date.now()){return events.filter(e=>e.status==='active'&&eventEnd(e)>=now).sort((a,b)=>eventStart(a)-eventStart(b))[0]}
 function updateHeaderClock(){
  const now=new Date(),day=now.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}),clock=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
@@ -185,7 +292,7 @@ $('workspace-file').addEventListener('change',async e=>{if(!requireAccount())ret
   if(file.size>4*1024*1024)throw Error('Backup must be smaller than 4 MB.');
   const records=parseWorkspaceBackup(await file.text());if(readId!==backupReadId)return;
   const merged=mergeWorkspaceBackup(events,records);pendingBackup=records;
-  status.textContent='Import into '+(accountUser?.email||'your account')+': '+merged.added+' new event'+(merged.added===1?'':'s')+' · '+merged.skipped+' existing or duplicate record'+(merged.skipped===1?'':'s')+' skipped. Your current records stay unchanged.';
+  status.textContent='Import into '+(accountUser?.email||'this device')+': '+merged.added+' new event'+(merged.added===1?'':'s')+' · '+merged.skipped+' existing or duplicate record'+(merged.skipped===1?'':'s')+' skipped. Your current records stay unchanged.';
   $('workspace-import-confirm').disabled=!merged.added;
  }catch(err){if(readId!==backupReadId)return;status.textContent=err instanceof SyntaxError?'This file is not valid JSON. Nothing was imported.':err.message}
 });
@@ -193,7 +300,7 @@ $('workspace-import-cancel').addEventListener('click',clearBackupPreview);
 $('workspace-import-confirm').addEventListener('click',async()=>{if(!requireAccount())return;
  if(!pendingBackup)return;const merged=mergeWorkspaceBackup(events,pendingBackup);
  if(!merged.added){$('workspace-import-status').textContent='All backup records already exist. Nothing changed.';$('workspace-import-confirm').disabled=true;return}
- if(!await persist(merged.events)){$('workspace-import-status').textContent='Storage is unavailable. No records changed.';return}
+ if(!await persist(merged.events)){$('workspace-import-status').textContent=($('form-error').textContent||'Storage unavailable.')+' No records changed.';return}
  clearBackupPreview();refreshWorkspaceStats();render();if(view==='plan')runPlan();$('workspace-dialog').close();toast('Imported '+merged.added+' event'+(merged.added===1?'':'s')+' · '+merged.skipped+' skipped');
 });
 $('workspace-history').addEventListener('click',()=>{$('workspace-dialog').close();historyFilter='completed';setView('history');render();$('history-heading').focus({preventScroll:true})});
@@ -221,7 +328,7 @@ for(const b of document.querySelectorAll('[data-filter]'))b.addEventListener('cl
 for(const b of document.querySelectorAll('[data-history]'))b.addEventListener('click',()=>{historyFilter=b.dataset.history;render()});
 for(const b of document.querySelectorAll('[data-metric]'))b.addEventListener('click',()=>{const v=b.dataset.metric;if(v==='completed'){historyFilter='completed';setView('history')}else{filter=v;selectedDay=null;$('search').value='';setView('schedule')}render()});
 async function api(path,data){const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const body=await res.json();if(!res.ok)throw Error(body.error||'Request failed');return body}
-async function runPlan(){if(!accountReady)return;const g=++generation;$('state').textContent='Planning';$('conflicts').replaceChildren();$('blocks').replaceChildren();const work=events.filter(e=>e.status==='active'&&e.effort>0);if(!work.length){for(const k of ['allocated','missing','capacity'])$(k).textContent='0';$('state').textContent='No estimates';empty($('blocks'),'No work blocks yet','No saved deadlines have preparation estimates.');return}if(work.length>30){$('state').textContent='Limit reached';$('conflicts').textContent='The time planner supports 30 active deadlines with estimates. Your event list is not limited.';return}try{const titles=new Map(),payload={now:isoLocal($('now').value),hours:Number($('hours').value),days:Number($('days').value),tasks:work.map((t,i)=>{const key='Task '+(i+1);titles.set(key,t.title);return {name:key,deadline:isoLocal(localValue(new Date(t.date))),hours:t.effort,priority:t.priority}})};const r=await api('/api/plan',payload);if(g!==generation)return;let missing=r.blocked.reduce((n,b)=>n+b.hours_missing,0);$('allocated').textContent=r.allocated_hours;$('missing').textContent=missing;$('capacity').textContent=r.capacity_hours;$('state').textContent=missing?'Conflict detected':'Ready';for(const b of r.blocked)$('conflicts').append(el('div',(titles.get(b.task)||b.task)+' needs '+b.hours_missing+' more hour(s).'));for(const s of r.schedule){let block=el('div',undefined,'block'),time=el('time',new Date(s.start).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' – '+new Date(s.end).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));block.append(time,el('span',titles.get(s.task)||s.task));$('blocks').append(block)}if(!r.schedule.length)empty($('blocks'),'No available time blocks','Adjust the plan settings or deadlines.');}catch(err){if(g===generation){$('state').textContent='Check input';$('conflicts').textContent=err.message}}}
+async function runPlan(){if(!workspaceReady())return;const g=++generation;$('state').textContent='Planning';$('conflicts').replaceChildren();$('blocks').replaceChildren();const work=events.filter(e=>e.status==='active'&&e.effort>0);if(!work.length){for(const k of ['allocated','missing','capacity'])$(k).textContent='0';$('state').textContent='No estimates';empty($('blocks'),'No work blocks yet','No saved deadlines have preparation estimates.');return}if(work.length>30){$('state').textContent='Limit reached';$('conflicts').textContent='The time planner supports 30 active deadlines with estimates. Your event list is not limited.';return}try{const titles=new Map(),payload={now:isoLocal($('now').value),hours:Number($('hours').value),days:Number($('days').value),tasks:work.map((t,i)=>{const key='Task '+(i+1);titles.set(key,t.title);return {name:key,deadline:isoLocal(localValue(new Date(t.date))),hours:t.effort,priority:t.priority}})};const r=await api('/api/plan',payload);if(g!==generation)return;let missing=r.blocked.reduce((n,b)=>n+b.hours_missing,0);$('allocated').textContent=r.allocated_hours;$('missing').textContent=missing;$('capacity').textContent=r.capacity_hours;$('state').textContent=missing?'Conflict detected':'Ready';for(const b of r.blocked)$('conflicts').append(el('div',(titles.get(b.task)||b.task)+' needs '+b.hours_missing+' more hour(s).'));for(const s of r.schedule){let block=el('div',undefined,'block'),time=el('time',new Date(s.start).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' – '+new Date(s.end).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));block.append(time,el('span',titles.get(s.task)||s.task));$('blocks').append(block)}if(!r.schedule.length)empty($('blocks'),'No available time blocks','Adjust the plan settings or deadlines.');}catch(err){if(g===generation){$('state').textContent='Check input';$('conflicts').textContent=err.message}}}
 $('run').addEventListener('click',runPlan);for(const k of ['hours','days','now'])$(k).addEventListener('change',()=>{if(view==='plan')runPlan()});
 try{if(localStorage.getItem('deadlinepilot.theme')==='light')document.body.classList.add('light')}catch{}
 
@@ -252,7 +359,7 @@ async function switchTheme(event){
  }finally{root.classList.remove('theme-reveal-active');themeRevealBusy=false}
 }
 $('theme').addEventListener('click',switchTheme);
-function refreshTheme(){const light=document.body.classList.contains('light');$('theme').setAttribute('aria-pressed',String(light));$('theme').setAttribute('aria-label',light?'Switch to dark theme':'Switch to light theme');$('theme').innerHTML=light?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a9 9 0 1 1-11-11 7 7 0 0 0 11 11Z"/></svg>'}refreshTheme();$('now').value=localValue(new Date());resetForm();render();setDraftHeading($('page-title').textContent);initHeadingInk();setDraftHeading('DeadlinePilot',$('footer-wordmark'));initHeadingInk($('footer-wordmark'));updateHeaderClock();setInterval(updateHeaderClock,1000);setInterval(()=>{renderFocus();if(view==='timeline'){updateTimelineNow();return}if(!document.activeElement.closest('.agenda,.week-days')&&!document.querySelector('dialog[open]'))render()},60000);
+function refreshTheme(){const light=document.body.classList.contains('light');$('theme').setAttribute('aria-pressed',String(light));$('theme').setAttribute('aria-label',light?'Switch to dark theme':'Switch to light theme');$('theme').innerHTML=light?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a9 9 0 1 1-11-11 7 7 0 0 0 11 11Z"/></svg>'}refreshTheme();$('now').value=localValue(new Date());resetForm();render();setDraftHeading($('page-title').textContent);initHeadingInk();setDraftHeading('DeadlinePilot',$('footer-wordmark'));initHeadingInk($('footer-wordmark'));updateHeaderClock();setInterval(()=>{updateHeaderClock();refreshScheduledTimeStates()},1000);setInterval(()=>{renderFocus();if(view==='timeline'){updateTimelineNow();return}if(!document.activeElement.closest('.agenda,.week-days')&&!document.querySelector('dialog[open]'))render()},60000);
 
 // Original procedural drafting cursor and lightweight paper texture; no third-party assets.
 (function draftingInteraction(){
@@ -616,7 +723,7 @@ async function routeTransition(change,after=null,destination='WORKSPACE'){
 // Keep the original four-pane motion visible. A native modal sits above the curtain,
  // so ask for sign-in only after the reveal, not while the sheets are moving.
 for(const b of document.querySelectorAll('[data-footer-view]'))b.addEventListener('click',()=>{
- routeTransition(()=>{if(accountReady&&accountUser)setView(b.dataset.footerView);window.scrollTo({top:0,behavior:'instant'})},()=>{if(!accountReady||!accountUser)openAccount()},b.classList.contains('footer-cta')?'OPEN WORKSPACE':b.textContent.trim().toUpperCase());
+ routeTransition(()=>{if(workspaceReady())setView(b.dataset.footerView);window.scrollTo({top:0,behavior:'instant'})},()=>{if(!workspaceReady())openAccount()},b.classList.contains('footer-cta')?'OPEN WORKSPACE':b.textContent.trim().toUpperCase());
 });
 $('footer-workspace').addEventListener('click',()=>routeTransition(()=>{},openWorkspace));
 // Activate external links when the sheet has closed, not after exposing the old page.
@@ -633,11 +740,23 @@ const aboutDialog=$('footer-about-dialog');
 $('footer-about').addEventListener('click',()=>routeTransition(()=>{},()=>{aboutDialog.showModal();$('close-footer-about').focus()}));
 $('close-footer-about').addEventListener('click',()=>aboutDialog.close());$('footer-about-done').addEventListener('click',()=>{aboutDialog.close();routeTransition(()=>{setView('schedule');window.scrollTo({top:0,behavior:'instant'})})});
 aboutDialog.addEventListener('click',e=>{if(e.target===aboutDialog)aboutDialog.close()});
-$('footer-subscribe').addEventListener('submit',e=>{e.preventDefault();$('footer-subscribe-status').textContent='Preview complete. No email was saved or sent.';e.currentTarget.reset()});
+$('footer-subscribe').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const form=e.currentTarget,status=$('footer-subscribe-status'),button=form.querySelector('button');
+ if(form.dataset.newsletterAvailable==='false'){status.textContent='Email subscriptions are not available on the hosted site yet.';return}
+ button.disabled=true;status.textContent='Saving your subscription…';
+ try{
+  const response=await fetch('/api/newsletter/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('footer-email').value.trim(),consent:true})});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.error||'Subscription unavailable.');
+  status.textContent=data.message;form.reset();
+ }catch(err){status.textContent='Subscription could not be completed. Please try again later.'}
+ finally{button.disabled=false}
+});
 $('footer-year').textContent=new Date().getFullYear();
 
 // The private profile never reads the previous unscoped organizer localStorage key.
-// An explicitly imported backup is the only migration path.
+// The authenticated Mac workspace migrates once to this same account in Firebase.
 const accountDialog=$('account-dialog'),signoutConfirm=$('account-signout-confirm'),accountService=window.DeadlinePilotAuth;
 function accountText(message=''){
  $('account-feedback').textContent=message;
@@ -645,7 +764,7 @@ function accountText(message=''){
  $('account-tile').setAttribute('aria-label',accountReady?'Open your account':'Sign in with Google');
  $('account-name').textContent=accountReady?(accountUser.displayName||'Google account'):accountUser?'Account locked':'Sign in with Google';
  $('account-name-reveal').textContent=$('account-name').textContent;
- $('account-email').textContent=accountUser?(accountUser.email||'Google account'):'Your events stay private';
+ $('account-email').textContent=accountUser?(accountUser.email||'Google account'):'Local on this device · Sign in to sync';
  $('account-avatar').replaceChildren();
  if(accountUser){$('account-avatar').textContent=(accountUser.displayName||accountUser.email||'G').trim().slice(0,1).toUpperCase()}
  else {$('account-avatar').innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21c0-4 3.5-7 7.5-7s7.5 3 7.5 7"/></svg>'}
@@ -657,10 +776,20 @@ function accountText(message=''){
  $('account-profile-status').textContent=accountUser?(accountReady?'Connected':'Verification needed'):'';
  $('account-profile-state').setAttribute('data-connected',String(accountReady));
  $('account-profile-workspace').textContent=accountUser?(accountReady?'Private':'Locked'):'';
- $('account-profile-storage').textContent=accountUser?(['localhost','127.0.0.1'].includes(window.location?.hostname)?'On this Mac':'Account storage'):'';
+ $('account-profile-storage').textContent=accountUser?(accountService?.storageLabel||'Cloud sync'):'';
  $('account-retry').textContent=accountReady?'Refresh connection ↻':'Retry connection ↻';
  $('account-description').hidden=accountReady;
- $('account-description').textContent=accountReady?'':accountUser?'Account found, but schedule is locked until verified.':'Your events and history are private to your Google account.';
+ $('account-description').textContent=accountReady?'':accountUser?'Account found, but schedule is locked until verified.':'Google sign-in shares your profile name, email and account identifier with DeadlinePilot. Your local events will be added to the selected account and stored privately in Firebase for access on any device. No Gmail or Google Calendar access is requested.';
+ $('account-data-notice').hidden=!!accountUser;
+ $('account-delete-data').hidden=!workspaceReady();
+ $('account-delete-data').textContent=accountUser?'Delete workspace data':'Delete local workspace data';
+ $('storage-caption').textContent=accountUser?(accountReady?'Your schedule syncs privately to your Google account.':'Verifying your private account.'):'Events stay on this device until you sign in.';
+ $('workspace-status-label').textContent=accountUser?'Available / private cloud account':'Available / on this device';
+ $('workspace-description').textContent=accountUser?'Manage your private schedule and history across devices.':'Manage your schedule on this browser. Sign in with Google to sync across devices.';
+ $('workspace-backup-note').textContent='Download a private JSON backup or restore missing events. Existing records are never overwritten. Import only a backup you own. It will be saved '+(accountUser?'to the signed-in account.':'on this device.');
+ $('account-live-label').textContent=accountUser?'[ LIVE / ACCOUNT ]':'[ LIVE / WORKSPACE ]';
+ $('account-live-mode').textContent=accountUser?'CLOUD':'LOCAL';
+ $('account-delete-account').hidden=!accountReady||!accountService?.canDeleteAccount;
  $('account-signin').hidden=!!accountUser;$('account-signout').hidden=!accountUser;$('account-retry').hidden=!accountUser;
  $('account-signin').disabled=!accountService;
 }
@@ -674,7 +803,7 @@ function setLock(locked){
  $('new-event').disabled=locked;
 }
 function clearAccount(){
- accountEpoch++;accountReady=false;accountSaving=false;accountRevision=0;events=[];generation++;
+ accountEpoch++;accountReady=false;guestReady=false;guestRaw=null;accountSaving=false;accountRevision=0;events=[];generation++;
  setLock(true);closeToast();$('toast-message').textContent='';$('undo').onclick=null;highlightId=null;hideTimeWheel();$('tl-tip')?.replaceChildren();
  for(const dialog of [$('workspace-dialog'),$('event-dialog'),signoutConfirm])if(dialog.open)dialog.close();
  clearBackupPreview();refreshWorkspaceStats();$('event-dialog-details').replaceChildren();$('event-dialog-actions').replaceChildren();$('event-dialog-title').textContent='';$('event-dialog-category').textContent='';
@@ -686,15 +815,27 @@ function clearAccount(){
 }
 async function connectAccount(user){
  clearAccount();accountUser=user;accountText(user?'Verifying your account…':'');
- if(!user)return;
+ if(!user){
+  try{const guest=readGuest();
+   if(guest.owner){accountText('An earlier local transfer is pending. Sign in to the same Google account to finish it.');return}
+   guestRaw=guest.raw;events=guest.events;guestReady=true;setLock(false);accountText('Local workspace ready. Sign in to sync.');render();renderTimeline();
+  }catch{accountText('Local storage is unavailable. Sign in to use private cloud storage.')}
+  return;
+ }
  const epoch=accountEpoch;
  try{
-  const data=await accountService.read(user);
+  let data=await accountService.read(user);
   if(epoch!==accountEpoch||accountUser!==user)return;
+  // Guest storage may be unavailable in a restricted browser; cloud still works without it.
+  let guest;try{guest=readGuest()}catch{}
+  if(guest?.events.length&&(!guest.owner||guest.owner===user.uid)){
+   data=await transferGuest(user,data,epoch);
+   if(epoch!==accountEpoch||accountUser!==user)return;
+  }
   if(!Number.isInteger(data.revision)||data.revision<0)throw Error('Invalid workspace response.');
   const records=parseWorkspaceBackup(JSON.stringify({format:'deadlinepilot.workspace.v1',events:data.events}));
   accountRevision=data.revision;events=records;accountReady=true;setLock(false);accountText('Private account connected.');render();if(view==='plan')runPlan();if(accountDialog.open)accountDialog.close();
- }catch(err){if(epoch!==accountEpoch)return;accountText(err?.status===401?'Google session could not be verified. Sign out and try again.':'Private storage unavailable. Your schedule remains locked. Retry when connected.')}
+ }catch(err){if(epoch!==accountEpoch)return;accountText(err?.status===401?'Google session could not be verified. Sign out and try again.':'Private storage unavailable. Your schedule remains locked. Retry when connected. Unsynced local events are retained.')}
 }
 // Sign-out is committed only after the person explicitly chooses Yes.
 function requestSignOut(){if(!accountService||!accountUser||signoutConfirm.open)return;signoutConfirm.showModal();$('account-signout-no').focus()}
@@ -702,7 +843,7 @@ function cancelSignOut(){if(signoutConfirm.open)signoutConfirm.close();$('accoun
 async function confirmSignOut(){
  if(!accountService||!accountUser||!signoutConfirm.open)return;
  signoutConfirm.close();clearAccount();
- try{await accountService.signOut();accountUser=null;accountText('Signed out. Your schedule is locked.')}
+ try{await accountService.signOut();if(accountUser||!guestReady)await connectAccount(null);if(guestReady)accountText('Signed out. Local workspace is ready.')}
  catch{accountText('Sign-out could not complete; schedule remains locked. Try again.')}
 }
 $('account-tile').addEventListener('click',()=>{if(accountReady)openAccount();else if(accountUser)openAccount('Retry verification or sign out.');else openAccount()});
@@ -720,7 +861,7 @@ $('account-signin').addEventListener('click',async()=>{
   console.warn('DeadlinePilot Google sign-in:',code);
   const messages={'auth/operation-not-allowed':'Google sign-in is not enabled in the Firebase project yet.','auth/unauthorized-domain':'This local domain is not authorized for Google sign-in yet.','auth/popup-blocked':'Allow the sign-in popup and try again.','auth/popup-closed-by-user':'Sign-in was cancelled.','auth/network-request-failed':'Google sign-in could not connect. Try again.','auth/configuration-not-found':'Firebase Authentication is not configured yet.','auth/internal-error':'Google could not open the sign-in window. Check popup and cookie settings, then retry.'};
   openAccount(messages[code]||'Google sign-in could not complete ('+code+'). Try again.');
- }finally{if(!accountUser)$('account-signin').disabled=false}
+ }finally{if(!accountUser)$('account-signin').disabled=!accountService}
 });
 $('account-retry').addEventListener('click',()=>{if(accountUser)connectAccount(accountUser)});
 $('account-signout').addEventListener('click',requestSignOut);
@@ -729,4 +870,59 @@ $('account-signout-yes').addEventListener('click',confirmSignOut);
 signoutConfirm.addEventListener('click',e=>{if(e.target===signoutConfirm)cancelSignOut()});
 $('account-dialog').addEventListener('click',e=>{if(e.target===accountDialog)accountDialog.close()});
 setLock(true);accountText(accountService?'':'Google sign-in could not initialize. Refresh after checking your connection.');
-if(accountService)accountService.observe(connectAccount);
+if(accountService)accountService.observe(connectAccount);else connectAccount(null);
+window.addEventListener('storage',e=>{
+ if(e.key!==GUEST_KEY||accountUser||accountSaving)return;
+ // Re-read only guest data, never expose any cloud account records on sign-out.
+ connectAccount(null);
+});
+
+// Information and privacy controls are isolated in the existing dialog style.
+const policies={
+ privacy:{title:'Privacy policy',sections:[
+ ['Operator and contact','DeadlinePilot is maintained by Gaurav Kangale. Questions, access or deletion requests: writtenby.grvua@gmail.com.'],
+ ['Google sign-in','Firebase Authentication receives your Google profile name, verified email and account identifier to identify your private workspace. DeadlinePilot does not request Gmail, contacts or Google Calendar permissions. Google manages the sign-in process and may retain authentication records.'],
+ ['Your schedule','Event names, dates, times, locations, optional links, notes and status are stored in your private Firebase Firestore workspace, shared between signed-in devices. Existing local preview records migrate once to the same Google account; a private original copy remains on the Mac as a backup. Access is restricted to the authenticated account. Never put sensitive credentials or private meeting passwords in an event.'],
+ ['Use and sharing','Guest events are stored in this browser until you sign in. Sign-in adds them to your selected private Google account and removes the local guest copy only after the cloud save succeeds. Schedule data is used to display, edit, organize and export your events. Firebase and Google provide authentication and hosted storage. There is no advertising or analytics integration in this build. Opening an external link takes you to that provider and its own policies. The newsletter stores email and consent separately; when Gmail delivery is configured, a confirmation email is sent first and only confirmed addresses receive announcements. Every announcement includes an unsubscribe link.'],
+ ['Retention and control','Events remain until you delete them. Deleted history can be restored until permanently deleted. Use your account menu to delete workspace data, or delete your DeadlinePilot account on the hosted service. A downloaded backup is your responsibility and is not removed from your device by account deletion. Your original local migration backup may remain on the Mac and is separate from the synced schedule. Service-provider backup or operational records may remain for their applicable retention periods.'],
+ ['Your choices','You can export your schedule, sign out, permanently delete events or erase your workspace. For assistance or additional privacy requests, reach the maintainer at the contact address above.']
+ ]},
+ terms:{title:'Terms of use',sections:[
+ ['Personal planning','DeadlinePilot is a personal scheduling and deadline organization tool. You are responsible for entering accurate dates, time zones, event details and verifying deadlines with their original organizer.'],
+ ['Reminders and availability','The countdown and schedule are informational. Notifications, alarms, email reminders and background delivery are not guaranteed; newsletter announcements are separate from event reminders. Network interruptions, device settings, browser closure and maintenance may affect access. Do not rely on DeadlinePilot alone for critical deadlines or emergencies.'],
+ ['Accounts and security','Use your own Google account and keep it secure. Do not upload information you lack permission to store, or misuse the service. Your Google account remains governed by Google’s own terms. Sign out when using a shared device.'],
+ ['Backups and limitations','The service is provided as available, without a guarantee of uninterrupted availability or that data will never be lost. Export a private backup for important schedules. Deleting an event permanently has no in-app undo. Nothing in these terms limits rights or remedies that cannot lawfully be excluded.'],
+ ['Changes and contact','Feature and storage behavior may change. Contact writtenby.grvua@gmail.com for questions or problems.']
+ ]},
+ storage:{title:'Cookies & storage',sections:[
+ ['Essential storage','Firebase Authentication uses browser storage and may use Google authentication cookies or other essential storage for sign-in. Your sign-in is remembered in this browser until you sign out, clear site data, or the session is revoked. Sign out on shared devices.'],
+ ['Preferences and event data','Local storage remembers the selected theme and stores guest events until they are synced after sign-in. Clearing browser data also removes unsynced guest events. Schedule data is in Firebase Firestore, shared across devices using the same Google account. The original local migration backup is stored separately on the Mac. No optional advertising or tracking cookies are intentionally used in this build.'],
+ ['Control','You can clear site data in your browser to reset preferences and remove the remembered sign-in. Clearing browser data does not erase your Firebase events; use the account deletion controls instead. Google may apply its own cookies when you use its sign-in page.']
+ ]}
+};
+const policyDialog=$('policy-dialog');let policyReturn=null;
+function openPolicy(key){const policy=policies[key];if(!policy)return;policyReturn=document.activeElement;$('policy-title').textContent=policy.title;const copy=$('policy-copy');copy.replaceChildren();for(const [heading,text] of policy.sections){copy.append(el('h3',heading),el('p',text))}policyDialog.showModal();$('policy-close').focus()}
+for(const button of document.querySelectorAll('[data-policy]'))button.addEventListener('click',()=>openPolicy(button.dataset.policy));
+for(const id of ['policy-close','policy-done'])$(id).addEventListener('click',()=>policyDialog.close());
+policyDialog.addEventListener('close',()=>{if(policyReturn?.isConnected)policyReturn.focus()});
+const eraseDialog=$('erase-dialog');let eraseRequest=null,eraseBusy=false;
+function requestErase(kind,id=null){if(!requireAccount()||accountSaving||eraseDialog.open)return;const event=kind==='event'?events.find(e=>e.id===id&&e.status==='deleted'):null;if(kind==='event'&&!event)return;if(kind==='account'&&(!accountReady||!accountService?.canDeleteAccount))return;
+ eraseRequest={kind,id,user:accountUser,epoch:accountEpoch};$('erase-title').textContent=kind==='event'?'Delete event permanently?':kind==='account'?'Delete DeadlinePilot account?':'Erase all workspace data?';
+ $('erase-description').textContent=kind==='event'?'“'+event.title+'” will be removed permanently. This cannot be undone.':kind==='account'?'This deletes your hosted DeadlinePilot schedule and sign-in identity, not your Google account. You will be asked to authenticate again. Download a backup first if needed.':'All scheduled, completed and deleted events in this workspace will be permanently erased. Your Google account is not deleted. Download a backup first if needed.';
+ $('erase-status').textContent='';$('erase-confirm').disabled=false;$('erase-cancel').disabled=false;eraseDialog.showModal();$('erase-cancel').focus();
+}
+$('account-delete-data').addEventListener('click',()=>requestErase('data'));
+$('account-delete-account').addEventListener('click',()=>requestErase('account'));
+$('erase-cancel').addEventListener('click',()=>{if(!eraseBusy)eraseDialog.close()});
+eraseDialog.addEventListener('cancel',e=>{if(eraseBusy)e.preventDefault()});
+eraseDialog.addEventListener('close',()=>{eraseRequest=null;const target=accountDialog.open?$('account-delete-data'):$(view==='history'?'history-heading':'agenda-heading');target?.focus({preventScroll:true})});
+$('erase-confirm').addEventListener('click',async()=>{const request=eraseRequest;if(!request||eraseBusy||request.user!==accountUser||request.epoch!==accountEpoch)return;eraseBusy=true;$('erase-confirm').disabled=true;$('erase-cancel').disabled=true;$('erase-status').textContent='Deleting…';
+ try{
+  if(request.kind==='account'){await accountService.deleteAccount(request.user,accountRevision);eraseDialog.close();await connectAccount(null);accountText('DeadlinePilot account deleted.');accountDialog.close();toast('Account deleted.');return}
+  const next=request.kind==='event'?events.filter(e=>e.id!==request.id):[];
+  if(!await persist(next))throw Error('Could not delete. Your records have not been changed.');
+  eraseDialog.close();if(request.kind==='event')await animateEventExit(request.id);render();if(accountDialog.open)accountDialog.close();refreshWorkspaceStats();toast(request.kind==='event'?'Event permanently deleted.':'Workspace data permanently erased.');
+ }catch(err){$('erase-status').textContent=err.message||'Deletion could not be completed.'}finally{eraseBusy=false;$('erase-confirm').disabled=false;$('erase-cancel').disabled=false}
+});
+// Close destructive confirmation if authentication changes.
+accountService?.observe(user=>{if(eraseDialog.open&&user?.uid!==eraseRequest?.user?.uid)eraseDialog.close()});

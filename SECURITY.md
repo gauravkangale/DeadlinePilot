@@ -17,10 +17,10 @@ Allow reasonable time for investigation and a fix before disclosing details publ
 
 ## Security and privacy boundaries
 
-- Hosted event data is stored in Firestore under the verified Google account UID; local development uses UID-scoped SQLite. Owner-only rules deny unauthenticated and cross-account reads and writes. Avoid sharing exported JSON backups; they may contain sensitive event information.
+- Hosted event data is stored in Firestore under the verified Google account UID; the preview and hosted site share Firestore, and guest data stays in browser storage until sign-in. A pre-migration private SQLite backup may remain on the Mac. Owner-only rules deny unauthenticated and cross-account reads and writes. Avoid sharing exported JSON backups; they may contain sensitive event information.
 - Backup imports validate the format and merge only missing IDs.
 - Hosted static files use restrictive Content Security Policy, with the Google sign-in and Firestore endpoints explicitly allowed.
 - Keep API credentials server-side; never place secrets in JavaScript bundles or Git. The browser Firebase configuration is public client configuration, not a privileged credential.
-- Hosted account data is available to the same signed-in Google account. Previous browser-local records are never automatically read or transferred; the separate legacy recovery page exports only on explicit request.
+- Hosted account data is available to the same signed-in Google account. Legacy browser-local records are never automatically read or transferred; new guest data merges into the verified selected account on sign-in. the separate legacy recovery page exports only on explicit request.
 
 Thank you for helping keep DeadlinePilot safe.

@@ -6,6 +6,12 @@ out.mkdir(parents=True, exist_ok=True)
 subprocess.run(["npm", "run", "build:auth"], cwd=root, check=True)
 html = (root / "index.html").read_text()
 html = html.replace('<script defer src="/app.js"></script>', '<script defer src="/planner.js"></script><script defer src="/app.js"></script>')
+# Firebase Spark hosts static files only. Never pretend the local mail API is public.
+assert '<form id="footer-subscribe" autocomplete="on">' in html
+html = html.replace('<form id="footer-subscribe" autocomplete="on">', '<form id="footer-subscribe" autocomplete="on" data-newsletter-available="false">')
+html = html.replace('<input id="footer-email" type="email"', '<input id="footer-email" type="email" disabled')
+html = html.replace('<button type="submit" aria-label="Subscribe to email updates">', '<button type="submit" aria-label="Email subscriptions coming soon" disabled>')
+html = html.replace('Email updates from writtenby.grvua@gmail.com. Confirm by email to subscribe.', 'Email updates coming soon. Subscriptions are not available on this site yet.')
 (out / "index.html").write_text(html)
 js = (root / "app.js").read_text()
 old = "async function api(path,data){const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const body=await res.json();if(!res.ok)throw Error(body.error||'Request failed');return body}"

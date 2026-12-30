@@ -92,6 +92,21 @@ class PrivateHTTPTests(unittest.TestCase):
         self.assertEqual(self.call("A",more={"Sec-Fetch-Site":"cross-site"})[0],403)
         self.assertEqual(self.call("A",more={"Origin":"https://evil.example"})[0],403)
         self.assertEqual(load_events("uid-A")["revision"],1)
+    def test_cloud_migration_is_private_and_one_time(self):
+        self.assertEqual(self.call("A",{"revision":0,"events":[event()]})[:2],(200,{"revision":1}))
+        original=self.url
+        self.url=original.replace("/events","/migration")
+        self.assertEqual(self.call()[0],401)
+        self.assertEqual(self.call("B")[1],{"pending":False})
+        self.assertEqual(self.call("A")[1]["events"],[event()])
+        self.assertEqual(self.call("A",{"revision":0})[0],409)
+        self.assertEqual(self.call("A",{"revision":1,"uid":"uid-B"})[0],400)
+        self.assertEqual(self.call("A",{"revision":1})[:2],(200,{"migrated":True}))
+        self.assertEqual(self.call("A")[1],{"pending":False})
+        self.assertEqual(self.call("B")[1],{"pending":False})
+        self.url=original
+        self.assertEqual(self.call("A",{"revision":1,"events":[]})[0],409)
+        self.assertEqual(self.call("A")[1]["events"],[event()])
     def test_data_validation(self):
         for data in [[event(),event()],[dict(event(),link="javascript:alert(1)")],[dict(event(),end="2026-12-30T07:00:00.000Z")],[dict(event(),title="")],[dict(event(),uid="uid-B")],[dict(event(),date="2027-02-31")]]:
             self.assertEqual(self.call("A",{"revision":0,"events":data})[0],400)

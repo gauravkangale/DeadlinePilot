@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {mergeLocalSchedule,migrateLocalSchedule} from './cloud-sync.mjs';
+const e=(id,title,status='active')=>({id,title,status,date:'2027-01-01T03:00:00Z'});
+const cloud=[e('existing','Existing','completed')], local=[e('existing','Existing'),e('duplicate','Existing'),e('new','New')];
+assert.deepEqual(mergeLocalSchedule(cloud,local),[cloud[0],local[2]]);
+assert.deepEqual(mergeLocalSchedule([],local),[local[0],local[2]]);
+let marked=false,merged=0;
+const services={verifyUser(){},readLocal:async()=>({pending:!marked,revision:3,events:local}),mergeCloud:async()=>{merged++},finishLocal:async r=>{assert.equal(r,3);marked=true}};
+await migrateLocalSchedule(services);await migrateLocalSchedule(services);assert.equal(merged,1);assert(marked);
+marked=false;await assert.rejects(migrateLocalSchedule({...services,mergeCloud:async()=>{throw Error('offline')}}));assert(!marked);
+await assert.rejects(migrateLocalSchedule({...services,verifyUser:()=>{throw Error('wrong account')}}));assert(!marked);
+console.log('Cloud migration: account isolation, deduplication, retry safety and one-time migration passed');

@@ -1,5 +1,6 @@
 """Account-private storage and Firebase identity verification for the local server."""
 import base64
+from contextlib import closing
 import json
 import math
 import os
@@ -109,20 +110,23 @@ def _open_store():
     os.close(fd)
     path.chmod(0o600)
     connection = sqlite3.connect(path, timeout=5)
+    connection.execute("PRAGMA secure_delete=ON")
     connection.execute("CREATE TABLE IF NOT EXISTS workspaces(uid TEXT PRIMARY KEY, revision INTEGER NOT NULL, events TEXT NOT NULL)")
+    connection.execute("CREATE TABLE IF NOT EXISTS cloud_migrations(uid TEXT PRIMARY KEY, revision INTEGER NOT NULL)")
     connection.commit()
     return connection
 
 def load_events(uid):
-    with _open_store() as conn:
+    with closing(_open_store()) as conn, conn:
         row=conn.execute("SELECT revision, events FROM workspaces WHERE uid=?", (uid,)).fetchone()
     return {"revision":row[0],"events":json.loads(row[1])} if row else {"revision":0,"events":[]}
 
 def save_events(uid, revision, events):
     if isinstance(revision,bool) or not isinstance(revision,int) or revision<0: raise ValueError("Invalid revision.")
     payload=validate_events(events)
-    with _open_store() as conn:
+    with closing(_open_store()) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT 1 FROM cloud_migrations WHERE uid=?", (uid,)).fetchone(): raise RevisionConflict()
         row=conn.execute("SELECT revision FROM workspaces WHERE uid=?", (uid,)).fetchone()
         current=row[0] if row else 0
         if current!=revision: raise RevisionConflict()
@@ -130,3 +134,25 @@ def save_events(uid, revision, events):
         conn.execute("INSERT INTO workspaces(uid,revision,events) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET revision=excluded.revision,events=excluded.events",(uid,next_revision,payload))
         conn.commit()
     return {"revision":next_revision}
+
+
+def load_migration(uid):
+    """Read only this authenticated account's remaining local migration source."""
+    with closing(_open_store()) as conn, conn:
+        if conn.execute("SELECT 1 FROM cloud_migrations WHERE uid=?", (uid,)).fetchone():
+            return {"pending": False}
+        row=conn.execute("SELECT revision,events FROM workspaces WHERE uid=?", (uid,)).fetchone()
+        if not row:
+            return {"pending": False}
+        return {"pending": True, "revision": row[0], "events": json.loads(row[1])}
+
+def finish_migration(uid, revision):
+    if isinstance(revision,bool) or not isinstance(revision,int) or revision<0:
+        raise ValueError("Invalid revision.")
+    with closing(_open_store()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row=conn.execute("SELECT revision FROM workspaces WHERE uid=?", (uid,)).fetchone()
+        if not row or row[0]!=revision:
+            raise RevisionConflict()
+        conn.execute("INSERT OR IGNORE INTO cloud_migrations(uid,revision) VALUES(?,?)",(uid,revision))
+    return {"migrated": True}
