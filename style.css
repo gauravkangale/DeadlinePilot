@@ -866,3 +866,13 @@ body.account-locked #new-event{cursor:default}
 #account-signout-confirm .workspace-dialog-body{padding:18px 20px}
 #account-signout-confirm .dialog-actions{padding:12px 20px}
 #account-signout-confirm .dialog-actions button{min-width:80px}
+
+
+/* Only the theme transition snapshots are animated. Existing UI stays intact. */
+html.theme-reveal-active::view-transition-group(root),
+html.theme-reveal-active::view-transition-image-pair(root),
+html.theme-reveal-active::view-transition-old(root),
+html.theme-reveal-active::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html.theme-reveal-active::view-transition-old(root){z-index:1}
+html.theme-reveal-active::view-transition-new(root){z-index:2}
+html.theme-reveal-active::view-transition{pointer-events:none}

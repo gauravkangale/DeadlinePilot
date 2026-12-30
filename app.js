@@ -223,7 +223,36 @@ for(const b of document.querySelectorAll('[data-metric]'))b.addEventListener('cl
 async function api(path,data){const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const body=await res.json();if(!res.ok)throw Error(body.error||'Request failed');return body}
 async function runPlan(){if(!accountReady)return;const g=++generation;$('state').textContent='Planning';$('conflicts').replaceChildren();$('blocks').replaceChildren();const work=events.filter(e=>e.status==='active'&&e.effort>0);if(!work.length){for(const k of ['allocated','missing','capacity'])$(k).textContent='0';$('state').textContent='No estimates';empty($('blocks'),'No work blocks yet','No saved deadlines have preparation estimates.');return}if(work.length>30){$('state').textContent='Limit reached';$('conflicts').textContent='The time planner supports 30 active deadlines with estimates. Your event list is not limited.';return}try{const titles=new Map(),payload={now:isoLocal($('now').value),hours:Number($('hours').value),days:Number($('days').value),tasks:work.map((t,i)=>{const key='Task '+(i+1);titles.set(key,t.title);return {name:key,deadline:isoLocal(localValue(new Date(t.date))),hours:t.effort,priority:t.priority}})};const r=await api('/api/plan',payload);if(g!==generation)return;let missing=r.blocked.reduce((n,b)=>n+b.hours_missing,0);$('allocated').textContent=r.allocated_hours;$('missing').textContent=missing;$('capacity').textContent=r.capacity_hours;$('state').textContent=missing?'Conflict detected':'Ready';for(const b of r.blocked)$('conflicts').append(el('div',(titles.get(b.task)||b.task)+' needs '+b.hours_missing+' more hour(s).'));for(const s of r.schedule){let block=el('div',undefined,'block'),time=el('time',new Date(s.start).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' – '+new Date(s.end).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));block.append(time,el('span',titles.get(s.task)||s.task));$('blocks').append(block)}if(!r.schedule.length)empty($('blocks'),'No available time blocks','Adjust the plan settings or deadlines.');}catch(err){if(g===generation){$('state').textContent='Check input';$('conflicts').textContent=err.message}}}
 $('run').addEventListener('click',runPlan);for(const k of ['hours','days','now'])$(k).addEventListener('change',()=>{if(view==='plan')runPlan()});
-try{if(localStorage.getItem('deadlinepilot.theme')==='light')document.body.classList.add('light')}catch{}$('theme').addEventListener('click',()=>{document.body.classList.toggle('light');refreshTheme();try{localStorage.setItem('deadlinepilot.theme',document.body.classList.contains('light')?'light':'dark')}catch{}});function refreshTheme(){const light=document.body.classList.contains('light');$('theme').setAttribute('aria-pressed',String(light));$('theme').setAttribute('aria-label',light?'Switch to dark theme':'Switch to light theme');$('theme').innerHTML=light?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a9 9 0 1 1-11-11 7 7 0 0 0 11 11Z"/></svg>'}refreshTheme();$('now').value=localValue(new Date());resetForm();render();setDraftHeading($('page-title').textContent);initHeadingInk();setDraftHeading('DeadlinePilot',$('footer-wordmark'));initHeadingInk($('footer-wordmark'));updateHeaderClock();setInterval(updateHeaderClock,1000);setInterval(()=>{renderFocus();if(view==='timeline'){updateTimelineNow();return}if(!document.activeElement.closest('.agenda,.week-days')&&!document.querySelector('dialog[open]'))render()},60000);
+try{if(localStorage.getItem('deadlinepilot.theme')==='light')document.body.classList.add('light')}catch{}
+
+// The new palette expands from the existing theme switch, without changing layout.
+let themeRevealBusy=false;
+async function switchTheme(event){
+ if(themeRevealBusy)return;
+ const nextLight=!document.body.classList.contains('light');
+ const apply=()=>{document.body.classList.toggle('light',nextLight);refreshTheme();try{localStorage.setItem('deadlinepilot.theme',nextLight?'light':'dark')}catch{}};
+ if(!document.startViewTransition||!document.documentElement.animate||matchMedia('(prefers-reduced-motion: reduce)').matches){apply();return}
+ const rect=$('theme').getBoundingClientRect();
+ const x=event?.detail>0?event.clientX:rect.left+rect.width/2;
+ const y=event?.detail>0?event.clientY:rect.top+rect.height/2;
+ const radius=Math.ceil(Math.hypot(Math.max(x,window.innerWidth-x),Math.max(y,window.innerHeight-y)))+2;
+ const root=document.documentElement;
+ themeRevealBusy=true;root.classList.add('theme-reveal-active');
+ let transition;
+ try{
+  transition=document.startViewTransition(apply);
+  await transition.ready;
+  const motion=root.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${radius}px at ${x}px ${y}px)`]},
+   {duration:740,easing:'cubic-bezier(.22,.74,.24,1)',fill:'both',pseudoElement:'::view-transition-new(root)'});
+  await motion.finished;
+  await transition.finished;
+ }catch{
+  transition?.skipTransition?.();
+  apply();
+ }finally{root.classList.remove('theme-reveal-active');themeRevealBusy=false}
+}
+$('theme').addEventListener('click',switchTheme);
+function refreshTheme(){const light=document.body.classList.contains('light');$('theme').setAttribute('aria-pressed',String(light));$('theme').setAttribute('aria-label',light?'Switch to dark theme':'Switch to light theme');$('theme').innerHTML=light?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a9 9 0 1 1-11-11 7 7 0 0 0 11 11Z"/></svg>'}refreshTheme();$('now').value=localValue(new Date());resetForm();render();setDraftHeading($('page-title').textContent);initHeadingInk();setDraftHeading('DeadlinePilot',$('footer-wordmark'));initHeadingInk($('footer-wordmark'));updateHeaderClock();setInterval(updateHeaderClock,1000);setInterval(()=>{renderFocus();if(view==='timeline'){updateTimelineNow();return}if(!document.activeElement.closest('.agenda,.week-days')&&!document.querySelector('dialog[open]'))render()},60000);
 
 // Original procedural drafting cursor and lightweight paper texture; no third-party assets.
 (function draftingInteraction(){
