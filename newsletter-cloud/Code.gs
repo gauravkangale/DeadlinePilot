@@ -106,17 +106,38 @@ function setupComposer_(){
  sheet.getRange('B3').setNote('Enter the email subject.');sheet.getRange('B4').setNote('Enter your message. Links and newlines are supported.');sheet.getRange('B4').setWrap(true);sheet.setRowHeight(4,220);sheet.setColumnWidth(1,150);sheet.setColumnWidth(2,620);
  sheet.getRange('A7:B7').merge().setValue('GRVUA Newsletter menu → Preview broadcast → Send broadcast. Only confirmed subscribers receive email.').setWrap(true);sheet.setRowHeight(7,50);
 }
+function dashboardRows_(records){
+ const stamp=t=>t?Utilities.formatDate(new Date(t),'Asia/Kolkata','yyyy-MM-dd HH:mm'):'—';
+ // Prevent formula evaluation for user-provided email addresses.
+ const safeEmail=email=>email?(/^[=+@-]/.test(email)?"'"+email:email):'Removed';
+ return [...records].sort((a,b)=>b.requested-a.requested).map(r=>[
+  safeEmail(r.email),r.status.toUpperCase(),stamp(r.requested),stamp(r.confirmed),stamp(r.unsubscribed),(r.campaigns||[]).length
+ ]);
+}
 function refreshDashboard_(){
- const sheet=sheet_('Subscribers'),p=store_(),records=subscribers_(p).map(x=>x[1]),props=p.getProperties(),byDate={};
+ const sheet=sheet_('Subscribers');
+ const snapshot=locked_(()=>{const p=store_();return {records:subscribers_(p).map(x=>x[1]),props:p.getProperties()}});
+ const {records,props}=snapshot,byDate={};
  for(const r of records){const day=day_(r.requested);if(!byDate[day])byDate[day]=[0,0,0];byDate[day][0]++;if(r.status==='pending')byDate[day][1]++}
  for(const k of Object.keys(props).filter(k=>k.startsWith('confirmed:'))){const day=k.slice(10);if(!byDate[day])byDate[day]=[0,0,0];byDate[day][2]=Number(props[k])}
  const confirmed=records.filter(r=>r.status==='confirmed').length,pending=records.filter(r=>r.status==='pending').length,unsub=records.filter(r=>r.status==='unsubscribed').length;
- sheet.clearContents();
- sheet.getRange('A1:D1').merge().setValue('GRVUA / NEWSLETTER').setFontWeight('bold').setBackground('#262922').setFontColor('#f5f4eb');
- sheet.getRange('A3:D4').setValues([['CONFIRMED','PENDING','UNSUBSCRIBED','MAIL QUOTA TODAY'],[confirmed,pending,unsub,MailApp.getRemainingDailyQuota()]]);
- sheet.getRange('A6:D6').setValues([['DATE (IST)','SIGNUPS','PENDING','NEW CONFIRMATIONS']]).setFontWeight('bold').setBackground('#e7e6dd');
+ sheet.getRange('A1:K1').breakApart();sheet.clearContents();sheet.clearFormats();sheet.setHiddenGridlines(true);
+ const ink='#262922',paper='#f5f4eb',line='#e7e6dd',accent='#df3914';
+ sheet.getRange('A1:K1').merge().setValue('GRVUA / NEWSLETTER').setFontWeight('bold').setFontSize(19).setBackground(ink).setFontColor(paper);sheet.setRowHeight(1,46);
+ sheet.getRange('A2:K2').merge().setValue('PRIVATE OWNER DASHBOARD  /  Updated '+Utilities.formatDate(new Date(),'Asia/Kolkata','dd MMM yyyy, HH:mm')+' IST  /  Refresh via GRVUA Newsletter menu').setFontColor('#696c61').setFontSize(10).setBackground(paper);sheet.setRowHeight(2,30);
+ sheet.getRange('A3:D4').setValues([['CONFIRMED','PENDING','UNSUBSCRIBED','MAIL QUOTA TODAY'],[confirmed,pending,unsub,MailApp.getRemainingDailyQuota()]]).setBackground(paper).setFontColor(ink);
+ sheet.getRange('A3:D3').setFontWeight('bold').setFontSize(10);sheet.getRange('A4:D4').setFontSize(26).setFontWeight('bold').setHorizontalAlignment('left');sheet.getRange('A4').setFontColor('#386242');sheet.getRange('B4').setFontColor(accent);sheet.setRowHeight(4,48);
+ sheet.getRange('A5:D5').merge().setValue('DAILY ACTIVITY  /  IST').setFontWeight('bold').setFontColor(ink);sheet.getRange('F5:K5').merge().setValue('SUBSCRIBER DIRECTORY  /  PRIVATE').setFontWeight('bold').setFontColor(ink);sheet.setRowHeight(5,32);
+ sheet.getRange('A6:D6').setValues([['DATE (IST)','SIGNUPS','PENDING','NEW CONFIRMATIONS']]).setFontWeight('bold').setBackground(line).setFontColor(ink);
+ sheet.getRange('F6:K6').setValues([['EMAIL ADDRESS','STATUS','SUBSCRIBED / IST','CONFIRMED / IST','UNSUBSCRIBED / IST','UPDATES SENT']]).setFontWeight('bold').setBackground(line).setFontColor(ink);
  const dates=Object.keys(byDate).sort().reverse();if(dates.length)sheet.getRange(7,1,dates.length,4).setValues(dates.map(d=>[d,...byDate[d]]));
- sheet.setColumnWidths(1,4,175);sheet.setFrozenRows(6);setupComposer_();
+ const rows=dashboardRows_(records);if(rows.length){
+  sheet.getRange(7,6,rows.length,6).setNumberFormat('@').setValues(rows).setFontColor(ink).setVerticalAlignment('middle');
+  sheet.getRange(7,11,rows.length,1).setNumberFormat('0');
+  sheet.getRange(7,6,rows.length,6).setBackgrounds(rows.map((r,i)=>Array(6).fill(i%2?paper:'#ffffff')));
+  sheet.getRange(7,7,rows.length,1).setFontWeight('bold').setFontColors(rows.map(r=>[r[1]==='CONFIRMED'?'#386242':r[1]==='PENDING'?accent:'#696c61']));
+ }else sheet.getRange('F7').setValue('No subscribers yet.');
+ sheet.setColumnWidths(1,4,175);sheet.setColumnWidth(5,24);sheet.setColumnWidth(6,280);sheet.setColumnWidth(7,125);sheet.setColumnWidths(8,3,165);sheet.setColumnWidth(11,130);sheet.setFrozenRows(6);setupComposer_();
 }
 function draft_(){
  const sheet=sheet_('Broadcast'),subject=String(sheet.getRange('B3').getValue()).trim(),body=String(sheet.getRange('B4').getValue()).trim();

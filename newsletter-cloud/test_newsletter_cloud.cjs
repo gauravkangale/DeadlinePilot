@@ -25,4 +25,6 @@ assert.equal(sent.length,1);
 for(let i=0;i<20;i++)post({kind:'subscribe',consent:'yes',email:'a'+i+'@example.test'});
 assert.equal(sent.length,15);
 post({kind:'broadcast',subject:'no public send',body:'test'});assert.equal(sent.length,15);
+const directory=run("dashboardRows_([{email:'=1@example.test',status:'pending',requested:1},{status:'unsubscribed',requested:2,unsubscribed:3,campaigns:['c']}])");
+assert.equal(directory[0][0],'Removed');assert.equal(directory[0][5],1);assert.equal(directory[1][0],"'=1@example.test");assert.equal(directory[1][1],'PENDING');
 console.log('Public newsletter: double opt-in, no GET activation, unsubscribe, duplicate and daily abuse limits passed');
