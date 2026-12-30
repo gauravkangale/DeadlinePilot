@@ -462,7 +462,7 @@ function addInlineTime(input,trigger){
    if(activeChoice===item){closeChoice(true);return}
    closeChoice();syncChoices();activeChoice=item;panel.hidden=false;button.setAttribute('aria-expanded','true');
    const selected=item.options[field.selectedIndex],first=selected&&!selected.disabled?selected:item.options.find(o=>!o.disabled);
-   if(first){first.tabIndex=0;first.focus({preventScroll:true});panel.scrollTop=Math.max(0,first.offsetTop-panel.offsetTop-(panel.clientHeight-first.offsetHeight)/2)}
+   if(first){first.tabIndex=0;first.focus({preventScroll:true});panel.scrollTop=Math.max(0,first.offsetTop-(panel.clientHeight-first.offsetHeight)/2)}
   }
   button.addEventListener('click',openChoice);
   button.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(activeChoice!==item)openChoice()}});
