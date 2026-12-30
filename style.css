@@ -806,3 +806,19 @@ body.account-locked #new-event{cursor:default}
 /* Published workspace hover, applied only to the newly added account controls. */
 .account-tile:hover::before,.account-tile:focus-visible::before{content:'';position:absolute;z-index:-1;inset:0;background:repeating-conic-gradient(from 90deg,var(--text) 0% 25%,color-mix(in srgb,var(--text) 72%,var(--surface)) 0% 50%,var(--text) 0% 75%,color-mix(in srgb,var(--text) 48%,var(--surface)) 0% 100%);background-size:16px 16px;opacity:.65;animation:pixelWipe .36s steps(6,end) forwards}
 #account-signin .roll-label>span,#account-signin .footer-cta-arrow>span{transition:transform .32s cubic-bezier(.31,.85,.18,1)}
+
+
+/* Same original schedule/history/timeline hover on the two requested tiles.
+   New Event retains its native disabled state and the account lock. */
+#new-event{transition:color .2s,background .22s steps(5)}
+#new-event:disabled{opacity:1}
+#new-event .new-event-roll{display:inline-flex;flex-direction:column;position:relative;overflow:hidden;height:17px;line-height:17px;white-space:nowrap;color:inherit}
+#new-event .new-event-roll>span{display:block;min-height:17px;color:inherit;transition:transform .32s cubic-bezier(.31,.85,.18,1)}
+#new-event .new-event-roll>span+span{position:absolute;top:17px;left:0}
+#new-event:hover .new-event-roll>span,#new-event:focus-visible .new-event-roll>span{transform:translateY(-17px)}
+#new-event:focus-visible{background:var(--text);color:var(--surface)}
+#new-event:focus-visible::before{content:'';position:absolute;z-index:-1;inset:0;background:repeating-conic-gradient(from 90deg,var(--text) 0% 25%,color-mix(in srgb,var(--text) 72%,var(--surface)) 0% 50%,var(--text) 0% 75%,color-mix(in srgb,var(--text) 48%,var(--surface)) 0% 100%);background-size:16px 16px;opacity:.65;animation:pixelWipe .36s steps(6,end) forwards}
+.account-tile .account-avatar,.account-tile .account-copy,.account-tile .account-arrow{mix-blend-mode:normal;color:inherit}
+.account-tile .account-avatar,.account-tile:hover .account-avatar,.account-tile.is-connected .account-avatar{color:inherit;border-color:color-mix(in srgb,currentColor 45%,transparent);background:transparent}
+.account-tile .account-arrow{color:inherit;border-left-color:color-mix(in srgb,currentColor 45%,transparent)}
+@media(max-width:450px){#new-event .new-event-roll{font-size:10px;min-width:0}}
