@@ -450,7 +450,7 @@ function addInlineTime(input,trigger){
   field.insertAdjacentElement('afterend',button);
   const panel=el('div',undefined,'dp-choice-grid dp-choice-grid-'+kind);panel.id=field.id+'-choices';panel.hidden=true;
   panel.setAttribute('role','listbox');panel.setAttribute('aria-label','Choose '+kind);button.setAttribute('aria-controls',panel.id);
-  anchor.insertAdjacentElement('afterend',panel);
+  if(kind==='month')anchor.insertAdjacentElement('afterend',panel);else anchor.append(panel);
   const item={field,button,panel,value,options:[]};choices.push(item);
   for(const native of field.options){
    const option=el('button',native.textContent,'dp-choice-option');

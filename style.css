@@ -897,7 +897,11 @@ html.theme-reveal-active::view-transition{pointer-events:none}
 .date-picker .dp-clock .dp-choice-arrow{position:absolute;right:7px;font-size:12px}
 .date-picker .dp-choice-grid{display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--line);padding:3px;gap:0;grid-column:1/-1;background:var(--surface);animation:sketchReveal .18s var(--ease);max-height:168px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent;position:relative}
 .date-picker .dp-choice-grid-month{margin:0 auto 10px;width:min(100%,184px)}
-.date-picker .dp-choice-grid-hour,.date-picker .dp-choice-grid-minute{width:calc(50% - 12px)}.date-picker .dp-choice-grid-hour{justify-self:start}.date-picker .dp-choice-grid-minute{justify-self:end}
+/* Time lists open upward, over the calendar, without changing the form's height. */
+.date-picker .dp-clock{position:relative}
+.date-picker .dp-choice-grid-hour,.date-picker .dp-choice-grid-minute{position:absolute;bottom:calc(100% + 5px);width:calc(50% - 12px);z-index:25;animation:dpChoiceUp .18s var(--ease)}
+.date-picker .dp-choice-grid-hour{left:0}.date-picker .dp-choice-grid-minute{right:0}
+@keyframes dpChoiceUp{from{clip-path:inset(100% 0 0 0);opacity:.6}to{clip-path:inset(0);opacity:1}}
 .date-picker .dp-choice-option{border:1px solid transparent;border-bottom-color:var(--line);border-radius:0;background:transparent;min-height:32px;padding:4px 2px;display:grid;place-items:center;font:12px var(--mono);text-transform:uppercase;color:var(--text)}
 .date-picker .dp-choice-option:last-child{border-bottom-color:transparent}.date-picker .dp-choice-option[aria-selected=true],.date-picker .dp-choice-option[aria-selected=true]:hover:not(:disabled){background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700}
 .date-picker .dp-choice-option:hover:not(:disabled):not([aria-selected=true]),.date-picker .dp-choice-option:focus-visible{color:var(--accent);background:var(--accent-soft);border-color:var(--accent);outline-offset:-1px}

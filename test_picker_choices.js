@@ -21,7 +21,7 @@ function fixture(id,values,selected,disabled=[]){
  field.options=values.map((v,i)=>({value:String(i),textContent:v,disabled:disabled.includes(i)}));
  let value=String(selected);Object.defineProperties(field,{value:{get:()=>value,set:v=>{value=String(v)}},selectedIndex:{get:()=>Number(value)}});
  let changes=0;field.addEventListener('change',()=>changes++);const anchor=new Element('div');
- const button=ctx.makeChoice(field,id,anchor,1),panel=anchor.adjacent;
+ const button=ctx.makeChoice(field,id,anchor,1),panel=anchor.adjacent||anchor.children[0];
  ctx.syncChoices();return {field,button,panel,changes:()=>changes};
 }
 const month=fixture('month',['January','February','March'],2,[0]),hour=fixture('hour',Array.from({length:24},(_,i)=>String(i).padStart(2,'0')),14,[0,1]),minute=fixture('minute',Array.from({length:60},(_,i)=>String(i).padStart(2,'0')),37);
