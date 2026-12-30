@@ -47,7 +47,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         allowed = {"/":("index.html","text/html; charset=utf-8"), "/app.js":("app.js","text/javascript; charset=utf-8"),
-                   "/style.css":("style.css","text/css; charset=utf-8"), "/auth-client.bundle.js":("auth-client.bundle.js","text/javascript; charset=utf-8")}
+                   "/style.css":("style.css","text/css; charset=utf-8"), "/contact-pixel-mask.svg":("contact-pixel-mask.svg","image/svg+xml"), "/auth-client.bundle.js":("auth-client.bundle.js","text/javascript; charset=utf-8")}
         if self.path == "/api/account/events":
             return self.account_route(False)
         if self.path == "/health":

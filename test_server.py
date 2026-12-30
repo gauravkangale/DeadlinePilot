@@ -41,7 +41,7 @@ class HttpTests(unittest.TestCase):
     def test_http_routes_and_rejections(self):
         from urllib.request import urlopen,Request
         from urllib.error import HTTPError
-        for path in ("/","/style.css","/app.js","/health"):
+        for path in ("/","/style.css","/app.js","/contact-pixel-mask.svg","/health"):
             with urlopen(self.base+path,timeout=3) as response:
                 self.assertEqual(response.status,200);self.assertTrue(response.read())
                 self.assertEqual(response.headers["X-Content-Type-Options"],"nosniff")

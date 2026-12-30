@@ -15,4 +15,5 @@ js = js.replace(old, "async function api(path,data){return window.DeadlinePilotL
 shutil.copyfile(root / "style.css", out / "style.css")
 shutil.copyfile(root / "firebase" / "planner.js", out / "planner.js")
 shutil.copyfile(root / "auth-client.bundle.js", out / "auth-client.bundle.js")
-print("Firebase static build generated (5 files).")
+shutil.copyfile(root / "contact-pixel-mask.svg", out / "contact-pixel-mask.svg")
+print("Firebase static build generated (6 files).")
