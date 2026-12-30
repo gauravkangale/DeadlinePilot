@@ -261,7 +261,7 @@ function refreshTheme(){const light=document.body.classList.contains('light');$(
  const pointerMedia=matchMedia('(hover:hover) and (pointer:fine)'),motion=matchMedia('(prefers-reduced-motion:reduce)');
  let w=0,h=0,ratio=1,x=0,y=0,visible=false,down=false,frame=0,region=null,trail=[];
  let tapPulses=[],cursorSize=8,lastDraw=0;
- const trailLife=620,trailLimit=280,pulseLife=520;
+ const trailLife=620,trailLimit=280,pulseLife=440;
  const patternCanvas=document.createElement('canvas');patternCanvas.width=patternCanvas.height=160;
  const p=patternCanvas.getContext('2d'),data=p.createImageData(160,160);
  let seed=543823;for(let i=0;i<data.data.length;i+=4){seed=(1664525*seed+1013904223)>>>0;const shade=(seed>>>29)&1?255:0;data.data[i]=data.data[i+1]=data.data[i+2]=shade;data.data[i+3]=(seed>>>24)%22;}p.putImageData(data,0,0);
@@ -290,22 +290,23 @@ function refreshTheme(){const light=document.body.classList.contains('light');$(
    ctx.bezierCurveTo(a.x+(b.x-before.x)*.14,a.y+(b.y-before.y)*.14,b.x-(after.x-a.x)*.14,b.y-(after.y-a.y)*.14,b.x,b.y);ctx.stroke();
   }
   ctx.restore();
-  // A restrained, expanding ink ripple marks the exact tap point.
-  // The movement trail and normal square pointer are unchanged.
+  // A small drafting-stamp blooms from the tap, then dissolves into the paper.
+  // Keep the original movement trail and the normal square pointer.
   tapPulses=tapPulses.filter(tap=>now-tap.t<pulseLife);
-  ctx.save();ctx.strokeStyle=accent;
+  ctx.save();ctx.strokeStyle=accent;ctx.fillStyle=accent;
   for(const tap of tapPulses){
-   const t=Math.max(0,Math.min(1,(now-tap.t)/pulseLife)),ease=1-Math.pow(1-t,3);
-   const radius=5+21*ease;
-   ctx.lineWidth=1.4;ctx.globalAlpha=.82*Math.pow(1-t,1.5);ctx.beginPath();ctx.arc(tap.x,tap.y,radius,0,Math.PI*2);ctx.stroke();
-   if(t>.12){
-    const second=(t-.12)/.88,secondEase=1-Math.pow(1-second,3);
-    ctx.lineWidth=.8;ctx.globalAlpha=.34*Math.pow(1-second,1.7);ctx.beginPath();ctx.arc(tap.x,tap.y,4+14*secondEase,0,Math.PI*2);ctx.stroke();
-   }
+   const t=Math.max(0,Math.min(1,(now-tap.t)/pulseLife));
+   const ease=1-Math.pow(1-t,4),fade=Math.pow(1-t,1.65);
+   const half=4+16*ease;
+   ctx.save();ctx.translate(tap.x,tap.y);ctx.rotate(-.12*Math.sin(Math.PI*t));
+   ctx.globalAlpha=.18*fade;ctx.fillRect(-half,-half,half*2,half*2);
+   ctx.globalAlpha=.8*fade;ctx.lineWidth=1.25-.65*t;
+   ctx.strokeRect(-half,-half,half*2,half*2);
+   ctx.restore();
   }
   ctx.restore();
   const delta=lastDraw?Math.min(100,now-lastDraw):16;lastDraw=now;
-  const target=down?5:8;cursorSize+=(target-cursorSize)*(1-Math.exp(-delta/42));
+  const target=down?5:8;cursorSize+=(target-cursorSize)*(1-Math.exp(-delta/(down?24:52)));
   ctx.fillStyle=accent;const d=cursorSize;ctx.fillRect(Math.round(x-d/2),Math.round(y-d/2),d,d);
   const trailActive=trail.length>1&&now-trail[trail.length-1].t<trailLife;
   if(!trailActive&&trail.length>1)trail=trail.slice(-1);
