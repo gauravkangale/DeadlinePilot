@@ -858,4 +858,11 @@ body.account-locked #new-event{cursor:default}
 #account-dialog .account-cta:hover:not(:disabled) .motion-fill,#account-dialog .account-cta:focus-visible .motion-fill{mask-position:100% 0}
 #account-dialog .account-cta .roll-label>span,#account-dialog .account-cta .footer-cta-arrow>span{transition:transform .48s var(--contact-motion)}
 #account-dialog .account-cta .footer-cta-arrow{min-width:43px}
-#account-dialog #account-signout{padding:9px 13px;min-height:34px;justify-self:end;margin-left:auto}
+#account-dialog #account-signout{width:100%;min-height:42px}
+#account-dialog #account-description[hidden]{display:none}
+#account-signout-confirm{width:min(340px,calc(100vw - 28px))}
+#account-signout-confirm .dialog-head{padding:18px 20px}
+#account-signout-confirm .dialog-head h2{font-size:24px}
+#account-signout-confirm .workspace-dialog-body{padding:18px 20px}
+#account-signout-confirm .dialog-actions{padding:12px 20px}
+#account-signout-confirm .dialog-actions button{min-width:80px}

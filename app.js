@@ -509,7 +509,7 @@ $('footer-year').textContent=new Date().getFullYear();
 
 // The private profile never reads the previous unscoped organizer localStorage key.
 // An explicitly imported backup is the only migration path.
-const accountDialog=$('account-dialog'),accountService=window.DeadlinePilotAuth;
+const accountDialog=$('account-dialog'),signoutConfirm=$('account-signout-confirm'),accountService=window.DeadlinePilotAuth;
 function accountText(message=''){
  $('account-feedback').textContent=message;
  $('account-tile').classList.toggle('is-connected',accountReady);
@@ -530,8 +530,9 @@ function accountText(message=''){
  $('account-profile-workspace').textContent=accountUser?(accountReady?'Private':'Locked'):'';
  $('account-profile-storage').textContent=accountUser?(['localhost','127.0.0.1'].includes(window.location?.hostname)?'On this Mac':'Account storage'):'';
  $('account-retry').textContent=accountReady?'Refresh connection ↻':'Retry connection ↻';
- $('account-description').textContent=accountReady?'Only this Google account can access your saved schedule.':accountUser?'Account found, but schedule is locked until verified.':'Your events and history are private to your Google account.';
- $('account-signin').hidden=!!accountUser;$('account-signout').hidden=!accountUser;$('account-backup').hidden=!accountReady;$('account-retry').hidden=!accountUser;
+ $('account-description').hidden=accountReady;
+ $('account-description').textContent=accountReady?'':accountUser?'Account found, but schedule is locked until verified.':'Your events and history are private to your Google account.';
+ $('account-signin').hidden=!!accountUser;$('account-signout').hidden=!accountUser;$('account-retry').hidden=!accountUser;
  $('account-signin').disabled=!accountService;
 }
 function openAccount(message=''){accountText(message);if(!accountDialog.open)accountDialog.showModal();$('account-close').focus()}
@@ -546,7 +547,7 @@ function setLock(locked){
 function clearAccount(){
  accountEpoch++;accountReady=false;accountSaving=false;accountRevision=0;events=[];generation++;
  setLock(true);closeToast();$('toast-message').textContent='';$('undo').onclick=null;highlightId=null;hideTimeWheel();$('tl-tip')?.replaceChildren();
- for(const dialog of [$('workspace-dialog'),$('event-dialog')])if(dialog.open)dialog.close();
+ for(const dialog of [$('workspace-dialog'),$('event-dialog'),signoutConfirm])if(dialog.open)dialog.close();
  clearBackupPreview();refreshWorkspaceStats();$('event-dialog-details').replaceChildren();$('event-dialog-actions').replaceChildren();$('event-dialog-title').textContent='';$('event-dialog-category').textContent='';
  $('blocks').replaceChildren();$('conflicts').replaceChildren();for(const key of ['allocated','missing','capacity'])$(key).textContent='0';
  $('state').textContent='Locked';$('search').value='';resetForm();
@@ -566,6 +567,15 @@ async function connectAccount(user){
   accountRevision=data.revision;events=records;accountReady=true;setLock(false);accountText('Private account connected.');render();if(view==='plan')runPlan();if(accountDialog.open)accountDialog.close();
  }catch(err){if(epoch!==accountEpoch)return;accountText(err?.status===401?'Google session could not be verified. Sign out and try again.':'Private storage unavailable. Your schedule remains locked. Retry when connected.')}
 }
+// Sign-out is committed only after the person explicitly chooses Yes.
+function requestSignOut(){if(!accountService||!accountUser||signoutConfirm.open)return;signoutConfirm.showModal();$('account-signout-no').focus()}
+function cancelSignOut(){if(signoutConfirm.open)signoutConfirm.close();$('account-signout').focus()}
+async function confirmSignOut(){
+ if(!accountService||!accountUser||!signoutConfirm.open)return;
+ signoutConfirm.close();clearAccount();
+ try{await accountService.signOut();accountUser=null;accountText('Signed out. Your schedule is locked.')}
+ catch{accountText('Sign-out could not complete; schedule remains locked. Try again.')}
+}
 $('account-tile').addEventListener('click',()=>{if(accountReady)openAccount();else if(accountUser)openAccount('Retry verification or sign out.');else openAccount()});
 $('account-close').addEventListener('click',()=>accountDialog.close());
 $('account-signin').addEventListener('click',async()=>{
@@ -584,12 +594,10 @@ $('account-signin').addEventListener('click',async()=>{
  }finally{if(!accountUser)$('account-signin').disabled=false}
 });
 $('account-retry').addEventListener('click',()=>{if(accountUser)connectAccount(accountUser)});
-$('account-signout').addEventListener('click',async()=>{
- if(!accountService)return;clearAccount();
- try{await accountService.signOut();accountUser=null;accountText('Signed out. Your schedule is locked.')}
- catch{accountText('Sign-out could not complete; schedule remains locked. Try again.')}
-});
-$('account-backup').addEventListener('click',()=>{if(!accountReady)return;accountDialog.close();openWorkspace()});
+$('account-signout').addEventListener('click',requestSignOut);
+$('account-signout-no').addEventListener('click',cancelSignOut);
+$('account-signout-yes').addEventListener('click',confirmSignOut);
+signoutConfirm.addEventListener('click',e=>{if(e.target===signoutConfirm)cancelSignOut()});
 $('account-dialog').addEventListener('click',e=>{if(e.target===accountDialog)accountDialog.close()});
 setLock(true);accountText(accountService?'':'Google sign-in could not initialize. Refresh after checking your connection.');
 if(accountService)accountService.observe(connectAccount);
