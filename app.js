@@ -421,7 +421,7 @@ function addInlineTime(input,trigger){
  for(let i=0;i<12;i++){const o=el('option',new Date(2024,i,1).toLocaleDateString('en-US',{month:'long'}));o.value=i;month.append(o)}
  for(const [field,n] of [[hour,24],[minute,60]])for(let i=0;i<n;i++){const o=el('option',pad(i));o.value=pad(i);field.append(o)}
  // Keep the native selects as value/validation models only. Every visible
- // choice is an inline, keyboard-accessible grid using the calendar's design.
+ // choice is an inline, keyboard-accessible list using the calendar's design.
  let activeChoice=null;
  const choices=[];
  function closeChoice(restore=false){
@@ -453,7 +453,7 @@ function addInlineTime(input,trigger){
   anchor.insertAdjacentElement('afterend',panel);
   const item={field,button,panel,value,options:[]};choices.push(item);
   for(const native of field.options){
-   const option=el('button',kind==='month'?native.textContent.slice(0,3):native.textContent,'dp-choice-option');
+   const option=el('button',native.textContent,'dp-choice-option');
    option.type='button';option.setAttribute('role','option');option.setAttribute('aria-label',native.textContent);option.tabIndex=-1;
    option.addEventListener('click',()=>{if(native.disabled)return;field.value=native.value;closeChoice(true);field.dispatchEvent(new Event('change',{bubbles:true}));syncChoices()});
    panel.append(option);item.options.push(option);
@@ -462,7 +462,7 @@ function addInlineTime(input,trigger){
    if(activeChoice===item){closeChoice(true);return}
    closeChoice();syncChoices();activeChoice=item;panel.hidden=false;button.setAttribute('aria-expanded','true');
    const selected=item.options[field.selectedIndex],first=selected&&!selected.disabled?selected:item.options.find(o=>!o.disabled);
-   if(first){first.tabIndex=0;first.focus({preventScroll:true});first.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})}
+   if(first){first.tabIndex=0;first.focus({preventScroll:true});panel.scrollTop=Math.max(0,first.offsetTop-panel.offsetTop-(panel.clientHeight-first.offsetHeight)/2)}
   }
   button.addEventListener('click',openChoice);
   button.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(activeChoice!==item)openChoice()}});
@@ -477,9 +477,9 @@ function addInlineTime(input,trigger){
   });
   return button;
  }
- const monthChoice=makeChoice(month,'month',q('.dp-month'),3);
- const hourChoice=makeChoice(hour,'hour',q('.dp-clock'),6);
- const minuteChoice=makeChoice(minute,'minute',q('.dp-clock'),6);
+ const monthChoice=makeChoice(month,'month',q('.dp-month'),1);
+ const hourChoice=makeChoice(hour,'hour',q('.dp-clock'),1);
+ const minuteChoice=makeChoice(minute,'minute',q('.dp-clock'),1);
  dialog.addEventListener('pointerdown',e=>{if(activeChoice&&!activeChoice.panel.contains(e.target)&&!activeChoice.button.contains(e.target))closeChoice()});
  dialog.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeChoice){e.preventDefault();e.stopPropagation();closeChoice(true)}});
  function cleanDate(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate(),12)}
