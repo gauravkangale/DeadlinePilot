@@ -515,11 +515,12 @@ function accountText(message=''){
  $('account-tile').classList.toggle('is-connected',accountReady);
  $('account-tile').setAttribute('aria-label',accountReady?'Open your account':'Sign in with Google');
  $('account-name').textContent=accountReady?(accountUser.displayName||'Google account'):accountUser?'Account locked':'Sign in with Google';
- $('account-email').textContent=accountUser?(accountUser.email||'Google account'):'';
+ $('account-name-reveal').textContent=$('account-name').textContent;
+ $('account-email').textContent=accountUser?(accountUser.email||'Google account'):'Your events stay private';
  $('account-avatar').replaceChildren();
  if(accountUser){$('account-avatar').textContent=(accountUser.displayName||accountUser.email||'G').trim().slice(0,1).toUpperCase()}
  else {$('account-avatar').innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21c0-4 3.5-7 7.5-7s7.5 3 7.5 7"/></svg>'}
- $('account-description').textContent=accountReady?'Signed in as '+accountUser.email+'. Only this Google account can access its saved schedule.':accountUser?'Account found, but schedule is locked until verified.':'Sign in with Google to access your private schedule.';
+ $('account-description').textContent=accountReady?'Signed in as '+accountUser.email+'. Only this Google account can access its saved schedule.':accountUser?'Account found, but schedule is locked until verified.':'Your events and history are private to your Google account.';
  $('account-signin').hidden=!!accountUser;$('account-signout').hidden=!accountUser;$('account-backup').hidden=!accountReady;$('account-retry').hidden=!accountUser;
  $('account-signin').disabled=!accountService;
 }
