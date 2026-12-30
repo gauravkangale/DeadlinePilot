@@ -4,7 +4,7 @@ const source=fs.readFileSync('app.js','utf8');
 const code=source.slice(source.indexOf('(function draftingInteraction(){'),source.indexOf('// A single themed date/time editor'));
 let time=100,callback=null,serial=0,stamps=[],squares=[];
 const noop=()=>{};let origin=[0,0];
-const ctx={strokeRect:(x,y,w,h)=>stamps.push({x,y,w,h,origin:[...origin]}),translate:(x,y)=>{origin=[x,y]},fillRect:(x,y,w,h)=>squares.push({x,y,w,h}),createImageData:()=>({data:new Uint8ClampedArray(160*160*4)}),createPattern:()=>({})};
+const ctx={strokeRect:(x,y,w,h)=>stamps.push({x,y,w,h}),translate:(x,y)=>{origin=[x,y]},fillRect:(x,y,w,h)=>squares.push({x,y,w,h}),createImageData:()=>({data:new Uint8ClampedArray(160*160*4)}),createPattern:()=>({})};
 for(const k of ['setTransform','clearRect','save','restore','beginPath','rect','clip','setLineDash','moveTo','lineTo','stroke','fillText','bezierCurveTo','putImageData','rotate'])ctx[k]=noop;
 const handlers=new Map(),classes=new Set(),canvas={getContext:()=>ctx};
 const doc={body:{classList:{contains:()=>true}},documentElement:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)},addEventListener:noop},addEventListener:(name,fn)=>handlers.set(name,fn),createElement:()=>canvas};
@@ -12,11 +12,13 @@ const context={document:doc,$:id=>id==='theme'?{addEventListener:noop}:canvas,ma
 vm.runInNewContext(code,context);
 const pointer={button:0,pointerType:'mouse',clientX:250,clientY:170,target:{closest:()=>null}};
 function frame(t){time=t;const fn=callback;callback=null;stamps=[];squares=[];if(fn)fn()}
-handlers.get('pointerdown')(pointer);frame(120);assert.equal(stamps.length,0);assert.equal(squares.length,1);assert.ok(squares[0].w<8);assert.ok(Math.abs(squares[0].x+squares[0].w/2-250)<1);
-frame(180);assert.equal(squares[0].w,4.5);assert.equal(callback,null);
-handlers.get('pointerup')();frame(250);assert.ok(squares[0].w>8);assert.equal(stamps.length,0);
-frame(450);assert.equal(squares[0].w,8);assert.equal(callback,null);
-// A tap shorter than a display frame still gives visible feedback.
-time=500;handlers.get('pointerdown')(pointer);time=505;handlers.get('pointerup')();
-frame(540);assert.ok(squares[0].w<8);frame(660);assert.ok(squares[0].w>8);frame(810);assert.equal(squares[0].w,8);assert.equal(callback,null);
-console.log('Cursor tap: compression, bounded rebound, quick taps, exact origin, no detached visuals, expiry passed.');
+handlers.get('pointerdown')(pointer);frame(120);assert.equal(stamps.length,1);assert.equal(squares.at(-1).w,8);
+const initial=stamps[0].w;assert.ok(initial>12&&initial<19.2);assert.equal(stamps[0].x+initial/2,250);assert.equal(stamps[0].y+initial/2,170);
+frame(300);assert.ok(stamps[0].w>initial&&stamps[0].w<19.2);
+handlers.get('pointerup')();frame(400);assert.ok(stamps[0].w<initial+2);assert.equal(squares.at(-1).w,8);
+frame(650);assert.equal(stamps.length,0);assert.equal(callback,null);
+time=700;handlers.get('pointerdown')(pointer);time=705;handlers.get('pointerup')();
+frame(720);assert.equal(stamps.length,1);assert.ok(stamps[0].w<19.2);
+handlers.get('pointermove')({...pointer,clientX:270});frame(740);assert.equal(stamps[0].x+stamps[0].w/2,270);
+frame(1450);assert.equal(stamps.length,0);assert.equal(squares.at(-1).w,8);assert.equal(callback,null);
+console.log('Reference-style cursor: compact attached outline, unchanged square, hold/release, rapid tap, expiry passed.');

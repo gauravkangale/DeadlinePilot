@@ -260,7 +260,7 @@ function refreshTheme(){const light=document.body.classList.contains('light');$(
  if(!ctx||!grain)return;
  const pointerMedia=matchMedia('(hover:hover) and (pointer:fine)'),motion=matchMedia('(prefers-reduced-motion:reduce)');
  let w=0,h=0,ratio=1,x=0,y=0,visible=false,down=false,frame=0,region=null,trail=[];
- let tapAt=null,releaseAt=null,pressFrom=8,cursorSize=8;
+ let tapAt=null,releaseAt=null,releaseSize=12;
  const trailLife=620,trailLimit=280;
  const patternCanvas=document.createElement('canvas');patternCanvas.width=patternCanvas.height=160;
  const p=patternCanvas.getContext('2d'),data=p.createImageData(160,160);
@@ -271,7 +271,7 @@ function refreshTheme(){const light=document.body.classList.contains('light');$(
   paper.width=w;paper.height=h;grain.fillStyle=grain.createPattern(patternCanvas,'repeat');grain.fillRect(0,0,w,h);
  }
  function clear(){ctx.clearRect(0,0,w,h);document.documentElement.classList.remove('drafting-pointer')}
- function stop(){visible=false;region=null;trail=[];tapAt=releaseAt=null;down=false;cursorSize=pressFrom=8;if(frame)cancelAnimationFrame(frame);frame=0;clear()}
+ function stop(){visible=false;region=null;trail=[];tapAt=releaseAt=null;down=false;releaseSize=12;if(frame)cancelAnimationFrame(frame);frame=0;clear()}
  function draw(){
   frame=0;ctx.clearRect(0,0,w,h);if(!visible)return;
   const dark=!document.body.classList.contains('light'),accent=dark?'#ff754d':'#e54825',ink=dark?'#e4e3d8':'#34332e';
@@ -290,23 +290,31 @@ function refreshTheme(){const light=document.body.classList.contains('light');$(
    ctx.bezierCurveTo(a.x+(b.x-before.x)*.14,a.y+(b.y-before.y)*.14,b.x-(after.x-a.x)*.14,b.y-(after.y-a.y)*.14,b.x,b.y);ctx.stroke();
   }
   ctx.restore();
-  // The cursor itself reacts like a tactile key: compress, rebound, settle.
-  // No separate rings, boxes, or particles appear around the pointer.
+  // Heron-style press feedback: a compact outline remains attached to the
+  // square pointer, expands only slightly during the press, and fades inward.
+  // Unlike a ripple, it never leaves a detached mark on the page.
+  const pressedSize=elapsed=>12+7.2*(1-Math.exp(-Math.max(0,elapsed)/75));
   if(tapAt!==null){
-   const releaseStart=releaseAt===null?Infinity:Math.max(tapAt+70,releaseAt);
-   const ease=t=>1-Math.pow(1-Math.max(0,Math.min(1,t)),3);
-   if(now<releaseStart)cursorSize=pressFrom+(4.5-pressFrom)*ease((now-tapAt)/70);
+   let size,opacity,border;
+   if(down){size=pressedSize(now-tapAt);opacity=1;border=1}
    else{
-    const elapsed=now-releaseStart;
-    if(elapsed<105)cursorSize=4.5+5.7*ease(elapsed/105);
-    else if(elapsed<235)cursorSize=10.2-2.2*ease((elapsed-105)/130);
-    else{cursorSize=8;tapAt=releaseAt=null}
+    const elapsed=now-releaseAt,fade=Math.exp(-elapsed/95);
+    size=10+(releaseSize-10)*fade;opacity=.6*fade;border=Math.exp(-elapsed/42);
+    if(opacity<.025)tapAt=releaseAt=null;
+   }
+   if(tapAt!==null){
+    ctx.save();
+    ctx.fillStyle=dark?'#b5b5b0':'#67675e';ctx.globalAlpha=.07*opacity;
+    ctx.fillRect(x-size/2,y-size/2,size,size);
+    ctx.strokeStyle=dark?'#f5b39f':'#f08a70';ctx.lineWidth=1;
+    ctx.globalAlpha=.88*border;ctx.strokeRect(x-size/2,y-size/2,size,size);
+    ctx.restore();
    }
   }
-  ctx.fillStyle=accent;const d=cursorSize;ctx.fillRect(Math.round(x-d/2),Math.round(y-d/2),d,d);
+  ctx.fillStyle=accent;ctx.fillRect(Math.round(x-4),Math.round(y-4),8,8);
   const trailActive=trail.length>1&&now-trail[trail.length-1].t<trailLife;
   if(!trailActive&&trail.length>1)trail=trail.slice(-1);
-  if(trailActive||(tapAt!==null&&(!down||now-tapAt<70)))frame=requestAnimationFrame(draw);
+  if(trailActive||(tapAt!==null&&(!down||now-tapAt<450)))frame=requestAnimationFrame(draw);
  }
  function move(e){
   if(!pointerMedia.matches||motion.matches||e.pointerType==='touch'||e.target.closest('input,select,textarea,[contenteditable],dialog')){stop();return}
@@ -325,9 +333,9 @@ function refreshTheme(){const light=document.body.classList.contains('light');$(
  function redraw(){if(visible&&!frame)frame=requestAnimationFrame(draw)}
  function press(e){
   if(e.button!==0||!pointerMedia.matches||motion.matches||e.pointerType==='touch'||e.target.closest('input,select,textarea,[contenteditable],dialog'))return;
-  move(e);down=true;pressFrom=cursorSize;tapAt=performance.now();releaseAt=null;redraw();
+  move(e);down=true;tapAt=performance.now();releaseAt=null;redraw();
  }
- function release(){if(!down)return;down=false;releaseAt=performance.now();redraw()}
+ function release(){if(!down)return;down=false;releaseAt=performance.now();releaseSize=12+7.2*(1-Math.exp(-Math.max(0,releaseAt-tapAt)/75));redraw()}
  size();addEventListener('resize',()=>{size();redraw()});document.addEventListener('pointermove',move,{passive:true});document.addEventListener('pointerdown',press,{passive:true});document.addEventListener('pointerup',release,{passive:true});document.addEventListener('pointercancel',release,{passive:true});
  document.documentElement.addEventListener('pointerleave',stop);addEventListener('blur',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  addEventListener('scroll',redraw,{passive:true});motion.addEventListener('change',stop);pointerMedia.addEventListener('change',stop);
