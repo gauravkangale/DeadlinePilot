@@ -420,6 +420,68 @@ function addInlineTime(input,trigger){
  const pad=n=>String(n).padStart(2,'0');
  for(let i=0;i<12;i++){const o=el('option',new Date(2024,i,1).toLocaleDateString('en-US',{month:'long'}));o.value=i;month.append(o)}
  for(const [field,n] of [[hour,24],[minute,60]])for(let i=0;i<n;i++){const o=el('option',pad(i));o.value=pad(i);field.append(o)}
+ // Keep the native selects as value/validation models only. Every visible
+ // choice is an inline, keyboard-accessible grid using the calendar's design.
+ let activeChoice=null;
+ const choices=[];
+ function closeChoice(restore=false){
+  if(!activeChoice)return;const item=activeChoice;activeChoice=null;
+  item.panel.hidden=true;item.button.setAttribute('aria-expanded','false');
+  if(restore)item.button.focus({preventScroll:true});
+ }
+ function syncChoices(){
+  for(const {field,button,value,options} of choices){
+   const current=field.options[field.selectedIndex];
+   value.textContent=current?.textContent||'--';
+   button.setAttribute('aria-label',field.getAttribute('aria-label')+': '+value.textContent);
+   for(const [index,option] of options.entries()){
+    const native=field.options[index],selected=native.value===field.value;
+    option.disabled=native.disabled;option.setAttribute('aria-selected',String(selected));
+    option.tabIndex=selected&&!option.disabled?0:-1;
+   }
+  }
+ }
+ function makeChoice(field,kind,anchor,columns){
+  field.hidden=true;field.tabIndex=-1;
+  const button=el('button',undefined,'dp-choice-trigger dp-choice-'+kind);button.type='button';
+  const value=el('span','--','dp-choice-value'),arrow=el('span','⌄','dp-choice-arrow');arrow.setAttribute('aria-hidden','true');
+  button.append(value,arrow);
+  button.setAttribute('aria-haspopup','listbox');button.setAttribute('aria-expanded','false');
+  field.insertAdjacentElement('afterend',button);
+  const panel=el('div',undefined,'dp-choice-grid dp-choice-grid-'+kind);panel.id=field.id+'-choices';panel.hidden=true;
+  panel.setAttribute('role','listbox');panel.setAttribute('aria-label','Choose '+kind);button.setAttribute('aria-controls',panel.id);
+  anchor.insertAdjacentElement('afterend',panel);
+  const item={field,button,panel,value,options:[]};choices.push(item);
+  for(const native of field.options){
+   const option=el('button',kind==='month'?native.textContent.slice(0,3):native.textContent,'dp-choice-option');
+   option.type='button';option.setAttribute('role','option');option.setAttribute('aria-label',native.textContent);option.tabIndex=-1;
+   option.addEventListener('click',()=>{if(native.disabled)return;field.value=native.value;closeChoice(true);field.dispatchEvent(new Event('change',{bubbles:true}));syncChoices()});
+   panel.append(option);item.options.push(option);
+  }
+  function openChoice(){
+   if(activeChoice===item){closeChoice(true);return}
+   closeChoice();syncChoices();activeChoice=item;panel.hidden=false;button.setAttribute('aria-expanded','true');
+   const selected=item.options[field.selectedIndex],first=selected&&!selected.disabled?selected:item.options.find(o=>!o.disabled);
+   if(first){first.tabIndex=0;first.focus({preventScroll:true});first.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})}
+  }
+  button.addEventListener('click',openChoice);
+  button.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(activeChoice!==item)openChoice()}});
+  panel.addEventListener('keydown',e=>{
+   const index=item.options.indexOf(e.target);if(index<0)return;
+   const offset={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[e.key];
+   if(offset===undefined&&!['Home','End'].includes(e.key))return;e.preventDefault();
+   let next=e.key==='Home'?0:e.key==='End'?item.options.length-1:index+offset;
+   const direction=e.key==='Home'?1:e.key==='End'?-1:Math.sign(offset);
+   while(next>=0&&next<item.options.length&&item.options[next].disabled)next+=direction;
+   if(next>=0&&next<item.options.length){item.options.forEach(o=>o.tabIndex=-1);item.options[next].tabIndex=0;item.options[next].focus()}
+  });
+  return button;
+ }
+ const monthChoice=makeChoice(month,'month',q('.dp-month'),3);
+ const hourChoice=makeChoice(hour,'hour',q('.dp-clock'),6);
+ const minuteChoice=makeChoice(minute,'minute',q('.dp-clock'),6);
+ dialog.addEventListener('pointerdown',e=>{if(activeChoice&&!activeChoice.panel.contains(e.target)&&!activeChoice.button.contains(e.target))closeChoice()});
+ dialog.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeChoice){e.preventDefault();e.stopPropagation();closeChoice(true)}});
  function cleanDate(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate(),12)}
  function lowerBound(){return active?.id==='end'?minimumEnd($('date').value):null}
  function dayAllowed(d){const min=lowerBound();return d.getFullYear()>=1900&&d.getFullYear()<=9999&&(!min||dayKey(d)>=dayKey(min))}
@@ -428,12 +490,12 @@ function addInlineTime(input,trigger){
  function setTime(d){hour.value=pad(d.getHours());minute.value=pad(d.getMinutes());preview()}
  function restrictTime(){const min=lowerBound(),same=min&&dayKey(selected)===dayKey(min),minH=same?min.getHours():0;for(const o of hour.options)o.disabled=Number(o.value)<minH;if(Number(hour.value)<minH||!hour.value)hour.value=pad(minH);const minM=same&&Number(hour.value)===minH?min.getMinutes():0;for(const o of minute.options)o.disabled=Number(o.value)<minM;if(Number(minute.value)<minM||!minute.value)minute.value=pad(minM);const now=new Date(),candidate=new Date(selected);candidate.setHours(now.getHours(),now.getMinutes(),0,0);q('[data-dp="now"]').disabled=!!min&&+candidate<+min}
  function getTime(){const h=Number(hour.value),m=Number(minute.value);return hour.value&&minute.value&&Number.isInteger(h)&&Number.isInteger(m)&&h>=0&&h<=23&&m>=0&&m<=59?{h,m}:null}
- function preview(){if(!selected)return;restrictTime();q('#dp-selected').textContent=selected.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'});const t=getTime();q('#dp-selected-time').textContent=t?pad(t.h)+':'+pad(t.m):'Choose a valid time';error.hidden=true}
+ function preview(){if(!selected)return;restrictTime();q('#dp-selected').textContent=selected.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'});const t=getTime();q('#dp-selected-time').textContent=t?pad(t.h)+':'+pad(t.m):'Choose a valid time';error.hidden=true;syncChoices()}
  function draw(){
   const min=lowerBound();year.min=min?String(min.getFullYear()):'1900';for(const o of month.options)o.disabled=!monthAllowed(new Date(shown.getFullYear(),Number(o.value),1,12));month.value=shown.getMonth();year.value=shown.getFullYear();q('[data-dp="prev"]').disabled=!monthAllowed(new Date(shown.getFullYear(),shown.getMonth()-1,1,12));q('[data-dp="next"]').disabled=!monthAllowed(new Date(shown.getFullYear(),shown.getMonth()+1,1,12));q('[data-dp="today"]').disabled=!dayAllowed(new Date());q('[data-dp="tomorrow"]').disabled=!dayAllowed(plusDays(new Date(),1));days.replaceChildren();const first=new Date(shown.getFullYear(),shown.getMonth(),1,12),start=plusDays(first,-(first.getDay()+6)%7),today=dayKey(new Date());for(let i=0;i<42;i++){const d=plusDays(start,i),key=dayKey(d),b=el('button',String(d.getDate()),'dp-day');b.type='button';b.dataset.date=key;b.disabled=!dayAllowed(d);b.setAttribute('aria-label',d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}));b.setAttribute('aria-pressed',String(key===dayKey(selected)));b.tabIndex=-1;b.classList.toggle('outside',d.getMonth()!==shown.getMonth());b.classList.toggle('today',key===today);if(key===today)b.setAttribute('aria-current','date');b.addEventListener('click',()=>{selectDay(d);days.querySelector('[data-date="'+key+'"]')?.focus()});days.append(b)}const focusDay=days.querySelector('[aria-pressed="true"]:not(:disabled)')||days.querySelector('.dp-day:not(.outside):not(:disabled)');if(focusDay)focusDay.tabIndex=0;preview()}
  function changeMonth(n){const d=new Date(shown.getFullYear(),shown.getMonth()+n,1,12);if(monthAllowed(d)){shown=d;draw()}}
- function apply(clear=false){if(!clear){const t=getTime();if(!t){error.textContent='Choose a valid time.';error.hidden=false;hour.focus();return}const d=new Date(selected);d.setHours(t.h,t.m,0,0);const min=lowerBound();if(min&&+d<+min){error.textContent='End time must be after start time.';error.hidden=false;return}if(d.getHours()!==t.h||d.getMinutes()!==t.m){error.textContent='That local time is unavailable. Choose another time.';error.hidden=false;return}active.value=localValue(d)}else if(active.id==='end'){active.value=''}else return;active.dispatchEvent(new Event('input',{bubbles:true}));active.dispatchEvent(new Event('change',{bubbles:true}));refreshDatePickers();close()}
- function close(restore=true){if(dialog.hidden)return;dialog.hidden=true;document.body.append(dialog);const previous=trigger;previous?.setAttribute('aria-expanded','false');trigger=null;active=null;if(restore)previous?.focus({preventScroll:true})}
+ function apply(clear=false){if(!clear){const t=getTime();if(!t){error.textContent='Choose a valid time.';error.hidden=false;hourChoice.focus();return}const d=new Date(selected);d.setHours(t.h,t.m,0,0);const min=lowerBound();if(min&&+d<+min){error.textContent='End time must be after start time.';error.hidden=false;return}if(d.getHours()!==t.h||d.getMinutes()!==t.m){error.textContent='That local time is unavailable. Choose another time.';error.hidden=false;return}active.value=localValue(d)}else if(active.id==='end'){active.value=''}else return;active.dispatchEvent(new Event('input',{bubbles:true}));active.dispatchEvent(new Event('change',{bubbles:true}));refreshDatePickers();close()}
+ function close(restore=true){closeChoice();if(dialog.hidden)return;dialog.hidden=true;document.body.append(dialog);const previous=trigger;previous?.setAttribute('aria-expanded','false');trigger=null;active=null;if(restore)previous?.focus({preventScroll:true})}
  function open(input,b){hideTimeWheel();if(trigger===b&&!dialog.hidden){close();return}close(false);active=input;trigger=b;let d=input.value?new Date(input.value):new Date($('date').value||Date.now());const min=lowerBound();if(min&&(!input.value||+d<+min))d=new Date(+min);if(Number.isNaN(+d))return;selected=cleanDate(d);shown=new Date(d.getFullYear(),d.getMonth(),1,12);q('#dp-title').textContent=labels[input.id];q('[data-dp="clear"]').hidden=input.id!=='end';setTime(d);draw();input.closest('label').insertAdjacentElement('afterend',dialog);dialog.hidden=false;b.setAttribute('aria-expanded','true');days.querySelector('[aria-pressed="true"]').focus({preventScroll:true});dialog.scrollIntoView({block:'nearest',behavior:'instant'})}
  for(const input of document.querySelectorAll('input[type="datetime-local"]')){const b=el('button',undefined,'dp-trigger');b.id=input.id+'-picker';b.type='button';b.dataset.label=labels[input.id];b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls',dialog.id);if(input.hasAttribute('aria-describedby'))b.setAttribute('aria-describedby',input.getAttribute('aria-describedby'));b.innerHTML='<span class="dp-value"></span><svg viewBox="0 0 24 24" aria-hidden="true">'+icons.calendar+'</svg>';input.hidden=true;input.tabIndex=-1;input.insertAdjacentElement('afterend',b);if(input.id==='date'||input.id==='end')addInlineTime(input,b);b.addEventListener('click',()=>open(input,b));input.addEventListener('change',refreshDatePickers)}
  dialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;switch(b.dataset.dp){case 'prev':changeMonth(-1);break;case 'next':changeMonth(1);break;case 'today':selectDay(new Date());break;case 'tomorrow':selectDay(plusDays(new Date(),1));break;case 'now':setTime(new Date());break;case 'clear':apply(true);break;case 'apply':apply();break;case 'cancel':close();break}});

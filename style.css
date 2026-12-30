@@ -883,3 +883,23 @@ html.theme-reveal-active::view-transition{pointer-events:none}
 .footer-emblem-faces polygon{fill:var(--accent);stroke:none;opacity:0;pointer-events:all;transition:opacity .5s cubic-bezier(.23,1,.32,1)}
 .footer-emblem-faces polygon:hover{opacity:1}
 .footer-emblem-outline{pointer-events:none}
+
+/* Native-free date-picker choices: small inline grids, matching the calendar. */
+.date-picker select[hidden]{display:none!important}
+.date-picker .dp-choice-trigger{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line-strong);border-radius:0;background:transparent;min-width:0;color:var(--text);padding:4px 8px;position:relative}
+.date-picker .dp-choice-trigger .dp-choice-value{font:inherit;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.date-picker .dp-choice-arrow{font:14px var(--mono);color:var(--muted);line-height:1;transition:transform .2s var(--ease)}
+.date-picker .dp-choice-trigger[aria-expanded=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.date-picker .dp-choice-trigger[aria-expanded=true] .dp-choice-arrow{transform:rotate(180deg);color:var(--accent)}
+.date-picker .dp-month .dp-choice-month{height:30px;min-height:30px;flex:0 1 auto;max-width:100%;font:600 12px var(--mono);text-transform:uppercase;border-color:transparent}
+.date-picker .dp-month .dp-choice-month[aria-expanded=true]{border-color:var(--accent)}
+.date-picker .dp-clock .dp-choice-trigger{width:100%;height:38px;font:600 19px var(--mono);background:var(--input)}
+.date-picker .dp-clock .dp-choice-arrow{position:absolute;right:7px;font-size:12px}
+.date-picker .dp-choice-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--line);padding:5px;gap:3px;grid-column:1/-1;background:var(--surface);animation:sketchReveal .18s var(--ease)}
+.date-picker .dp-choice-grid-month{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 10px}
+.date-picker .dp-choice-grid-minute{max-height:163px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+.date-picker .dp-choice-option{border:1px solid transparent;border-radius:0;background:transparent;min-height:30px;padding:4px 2px;display:grid;place-items:center;font:12px var(--mono);text-transform:uppercase;color:var(--text)}
+.date-picker .dp-choice-option[aria-selected=true],.date-picker .dp-choice-option[aria-selected=true]:hover:not(:disabled){background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700}
+.date-picker .dp-choice-option:hover:not(:disabled):not([aria-selected=true]),.date-picker .dp-choice-option:focus-visible{color:var(--accent);background:var(--accent-soft);border-color:var(--accent);outline-offset:-1px}
+.date-picker .dp-choice-option:disabled{opacity:.3;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.date-picker .dp-choice-grid{animation:none}.date-picker .dp-choice-arrow{transition:none}}
