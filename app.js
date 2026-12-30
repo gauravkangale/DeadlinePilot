@@ -520,7 +520,17 @@ function accountText(message=''){
  $('account-avatar').replaceChildren();
  if(accountUser){$('account-avatar').textContent=(accountUser.displayName||accountUser.email||'G').trim().slice(0,1).toUpperCase()}
  else {$('account-avatar').innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21c0-4 3.5-7 7.5-7s7.5 3 7.5 7"/></svg>'}
- $('account-description').textContent=accountReady?'Signed in as '+accountUser.email+'. Only this Google account can access its saved schedule.':accountUser?'Account found, but schedule is locked until verified.':'Your events and history are private to your Google account.';
+ // Display only identity supplied by the active Google session. Clear it on sign-out.
+ $('account-profile-details').hidden=!accountUser;
+ $('account-profile-name').textContent=accountUser?(accountUser.displayName||'Google account'):'';
+ $('account-profile-email').textContent=accountUser?(accountUser.email||'Email unavailable'):'';
+ $('account-profile-initial').textContent=accountUser?(accountUser.displayName||accountUser.email||'G').trim().slice(0,1).toUpperCase():'';
+ $('account-profile-status').textContent=accountUser?(accountReady?'Connected':'Verification needed'):'';
+ $('account-profile-state').setAttribute('data-connected',String(accountReady));
+ $('account-profile-workspace').textContent=accountUser?(accountReady?'Private':'Locked'):'';
+ $('account-profile-storage').textContent=accountUser?(['localhost','127.0.0.1'].includes(window.location?.hostname)?'On this Mac':'Account storage'):'';
+ $('account-retry').textContent=accountReady?'Refresh connection ↻':'Retry connection ↻';
+ $('account-description').textContent=accountReady?'Only this Google account can access your saved schedule.':accountUser?'Account found, but schedule is locked until verified.':'Your events and history are private to your Google account.';
  $('account-signin').hidden=!!accountUser;$('account-signout').hidden=!accountUser;$('account-backup').hidden=!accountReady;$('account-retry').hidden=!accountUser;
  $('account-signin').disabled=!accountService;
 }

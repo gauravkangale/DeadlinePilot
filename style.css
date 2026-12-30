@@ -822,3 +822,40 @@ body.account-locked #new-event{cursor:default}
 .account-tile .account-avatar,.account-tile:hover .account-avatar,.account-tile.is-connected .account-avatar{color:inherit;border-color:color-mix(in srgb,currentColor 45%,transparent);background:transparent}
 .account-tile .account-arrow{color:inherit;border-left-color:color-mix(in srgb,currentColor 45%,transparent)}
 @media(max-width:450px){#new-event .new-event-roll{font-size:10px;min-width:0}}
+
+/* Switch both contrast colors in the same frame. The original checker wipe,
+   vertical label roll and horizontal arrow motion remain unchanged. */
+#account-tile,#account-tile .account-avatar{transition:none}
+#account-tile{background:var(--surface);color:var(--text)}
+#account-tile:hover,#account-tile:focus-visible{background:var(--text);color:var(--surface)}
+
+
+/* Account dialog: clear identity and real connection state. Footer's Open
+   Workspace button treatment is reused, without modifying the footer itself. */
+#account-dialog .account-profile-details{border:1px solid var(--line);display:grid;gap:0}
+#account-dialog .account-profile-details[hidden]{display:none}
+.account-identity{display:flex;align-items:center;gap:13px;padding:14px;border-bottom:1px solid var(--line);min-width:0}
+.account-profile-initial{display:grid;place-items:center;width:48px;height:48px;flex:none;border:1px solid var(--line-strong);background:var(--surface2);color:var(--text);font:600 23px var(--mono)}
+.account-identity>div{min-width:0;display:grid;gap:4px}
+.account-identity small,.account-profile-facts dt{font:10px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.account-identity strong{font-size:18px;line-height:1.2;letter-spacing:-.025em;overflow-wrap:anywhere;color:var(--text)}
+#account-profile-email{font-size:12px;line-height:1.4;overflow-wrap:anywhere;color:var(--secondary)}
+.account-profile-facts{display:grid;grid-template-columns:1fr 1fr;margin:0}
+.account-profile-facts>div{padding:11px 14px;display:grid;gap:6px;border-bottom:1px solid var(--line);min-width:0}
+.account-profile-facts>div:nth-child(odd){border-right:1px solid var(--line)}
+.account-profile-facts dd{font-size:13px;color:var(--text);margin:0;overflow-wrap:anywhere}
+#account-profile-state{display:flex;align-items:center;gap:6px}
+#account-profile-state i{display:inline-block;width:6px;height:6px;background:var(--accent);flex:none}
+#account-profile-state[data-connected=true] i{background:var(--green)}
+#account-profile-state[data-connected=true]{color:var(--green)}
+#account-dialog .account-refresh{justify-self:start;margin:6px 10px;padding:4px;min-height:25px;border:0;font:10px var(--mono);color:var(--secondary);background:transparent}
+#account-dialog .account-refresh:hover{color:var(--accent)}
+#account-dialog .account-refresh[hidden]{display:none}
+#account-dialog .account-cta{display:flex;align-items:stretch;justify-content:space-between;padding:0;gap:0;min-height:42px;position:relative;isolation:isolate;overflow:hidden;width:100%;background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);transition:color .2s,background .22s steps(5),border-color .22s}
+#account-dialog .account-cta[hidden]{display:none}
+#account-dialog .account-cta:hover:not(:disabled),#account-dialog .account-cta:focus-visible{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+#account-dialog .account-cta:hover::before{content:none;animation:none}
+#account-dialog .account-cta:hover:not(:disabled) .motion-fill,#account-dialog .account-cta:focus-visible .motion-fill{mask-position:100% 0}
+#account-dialog .account-cta .roll-label>span,#account-dialog .account-cta .footer-cta-arrow>span{transition:transform .48s var(--contact-motion)}
+#account-dialog .account-cta .footer-cta-arrow{min-width:43px}
+#account-dialog #account-signout{padding:9px 13px;min-height:34px;justify-self:end;margin-left:auto}
