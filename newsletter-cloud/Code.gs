@@ -26,20 +26,24 @@ function deployment_(){
  if(!url||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url))throw Error('Publish the web app before enabling subscriptions.');
  return url;
 }
-function page_(heading,body,action){
- const content='<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><base target="_top"><style>body{margin:0;background:#ebeae2;font:16px/1.6 Arial,sans-serif;color:#292b24}main{border:1px solid #b4b5aa;background:#f5f4eb;max-width:500px;margin:6vh auto;padding:30px}header{font:bold 23px Arial;letter-spacing:1px;border-bottom:1px solid #b4b5aa;padding-bottom:18px}small{font:12px monospace;color:#62665a}h1{line-height:1.03;font-size:43px;letter-spacing:-2px}input{width:100%;box-sizing:border-box;padding:13px;border:1px solid #b4b5aa;background:transparent}button{background:#f23f17;color:#fff;font:bold 13px monospace;border:0;padding:15px 20px;cursor:pointer;margin:16px 0}button:hover{background:#262922}a{color:#e43c15}footer{border-top:1px dashed #b4b5aa;margin-top:20px;padding-top:16px;font-size:13px}@media(max-width:550px){main{margin:16px;padding:22px}h1{font-size:34px}}</style></head><body><main><header>GRVUA <small style="float:right">NOTES FROM GAURAV</small></header><h1>'+esc_(heading)+'</h1><p>'+esc_(body)+'</p>'+(action||'')+'<footer><a href="'+SITE+'">Back to DeadlinePilot ↗</a> · <a href="https://grvua.me/">grvua.me</a></footer></main></body></html>';
+function page_(heading,body,action,closeAfterConfirm){
+ const css='body{box-sizing:border-box;margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 12px;background:#eae9e0;color:#262922;font:16px/1.6 Arial,Helvetica,sans-serif}main{box-sizing:border-box;width:min(100%,540px);border:1px solid #b4b5aa;background:#f4f3eb}header{padding:25px 27px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #b4b5aa}header strong{font:bold 23px Arial;letter-spacing:1px}small,.kicker{font:11px/1.45 Courier New,monospace;letter-spacing:.055em;color:#63675b}section{padding:32px 27px}.kicker{display:flex;align-items:center;gap:9px;margin:0 0 18px}.kicker i{width:7px;height:11px;display:inline-block;background:#f23f17}h1{font:700 clamp(35px,7vw,52px)/1.02 Arial,Helvetica,sans-serif;letter-spacing:-.045em;margin:0 0 20px;color:#262922}p{font:16px/1.6 Arial;color:#41453b;margin:0 0 18px}input{width:100%;box-sizing:border-box;padding:13px;border:1px solid #b4b5aa;background:transparent}button{display:inline-flex;align-items:center;justify-content:space-between;gap:16px;background:#f23f17;color:#fff;border:1px solid #f23f17;border-radius:0;padding:13px 0 13px 16px;font:bold 12px/1.45 Courier New,monospace;cursor:pointer;transition:background .18s,border-color .18s}button span{border-left:1px dashed #fff;padding:0 16px;line-height:20px}button:hover{background:#262922;border-color:#262922}.check{display:grid;place-items:center;width:44px;height:44px;margin:0 0 14px;border:1px solid #70836b;color:#3b6443;font-size:25px}.note{font:13px/1.5 Arial;color:#63675b}footer{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px dashed #b4b5aa;padding:19px 27px;font:bold 14px/1.5 Arial}footer span{font:13px Arial;color:#63675b}a{font:12px Courier New,monospace;color:#e43c15}';
+ const success=closeAfterConfirm?'<div class="check" aria-hidden="true">✓</div>':'';
+ const fallback=closeAfterConfirm?'<p class="note">This tab will close automatically. If it stays open, you can close it safely.</p><button type="button" id="close-tab">CLOSE THIS TAB <span>×</span></button>':'';
+ const autoClose=closeAfterConfirm?'<script>function closeTab(){try{window.top.close()}catch(e){}try{window.close()}catch(e){}}document.getElementById("close-tab").addEventListener("click",closeTab);setTimeout(closeTab,1400);</script>':'';
+ const content='<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><base target="_top"><style>'+css+'</style></head><body><main><header><strong>GRVUA</strong><small>NOTES FROM GAURAV</small></header><section><p class="kicker"><i></i>'+(closeAfterConfirm?'SUBSCRIPTION / COMPLETE':'SUBSCRIPTION / EMAIL')+'</p>'+success+'<h1>'+esc_(heading)+'</h1><p>'+esc_(body)+'</p>'+(action||'')+fallback+'</section><footer><div>Gaurav Kangale<br><span>Developer &amp; maker</span></div><a href="https://grvua.me/">grvua.me ↗</a></footer></main>'+autoClose+'</body></html>';
  return HtmlService.createHtmlOutput(content).setTitle('GRVUA Newsletter').addMetaTag('viewport','width=device-width, initial-scale=1');
 }
 function actionPage_(kind,token){
  const confirm=kind==='confirm';
  return page_(confirm?'One last step.':'Unsubscribe?',confirm?'Confirm your email to receive updates from Gaurav.':'You will stop receiving future email updates.',
- '<form method="post" action="'+esc_(deployment_())+'"><input type="hidden" name="kind" value="'+kind+'"><input type="hidden" name="token" value="'+esc_(token)+'"><button type="submit">'+(confirm?'CONFIRM SUBSCRIPTION':'UNSUBSCRIBE')+' →</button></form>');
+ '<form method="post" action="'+esc_(deployment_())+'"><input type="hidden" name="kind" value="'+kind+'"><input type="hidden" name="token" value="'+esc_(token)+'"><button type="submit">'+(confirm?'CONFIRM MY SUBSCRIPTION':'UNSUBSCRIBE')+' <span>→</span></button></form>');
 }
 function doGet(e){
  const p=(e&&e.parameter)||{};
  if((p.kind==='confirm'||p.kind==='unsubscribe')&&tokenValid_(p.token))return actionPage_(p.kind,p.token);
  return page_('Good to have you here.','Occasional notes on projects and useful discoveries. We will send a confirmation email first.',
- '<form method="post" action="'+esc_(deployment_())+'"><input type="hidden" name="kind" value="subscribe"><input type="hidden" name="consent" value="yes"><input type="text" name="website" tabindex="-1" aria-hidden="true" autocomplete="off" style="position:absolute;left:-10000px"><label>Email address<input type="email" name="email" required maxlength="254"></label><button type="submit">SUBSCRIBE →</button></form>');
+ '<form method="post" action="'+esc_(deployment_())+'"><input type="hidden" name="kind" value="subscribe"><input type="hidden" name="consent" value="yes"><input type="text" name="website" tabindex="-1" aria-hidden="true" autocomplete="off" style="position:absolute;left:-10000px"><label>Email address<input type="email" name="email" required maxlength="254"></label><button type="submit">SUBSCRIBE <span>→</span></button></form>');
 }
 function doPost(e){
  try{
@@ -47,7 +51,7 @@ function doPost(e){
   const p=e.parameter||{};
   if(p.kind==='confirm'||p.kind==='unsubscribe'){
    const result=applyToken_(p.kind,p.token);
-   return page_(result.ok?(p.kind==='confirm'?'Thanks for subscribing.':'Unsubscribed.'): 'Link unavailable',result.message);
+   return page_(result.ok?(p.kind==='confirm'?'Thanks for subscribing.':'Unsubscribed.'): 'Link unavailable',result.message,'',result.ok&&p.kind==='confirm');
   }
   if(p.kind!=='subscribe'||p.consent!=='yes'||p.website||!validEmail_(p.email))return page_('Check your inbox.',GENERIC);
   subscribe_(p.email.trim().toLowerCase());

@@ -945,3 +945,19 @@ html.theme-reveal-active::view-transition{pointer-events:none}
 .event.event-overdue .date-box strong,.event.event-overdue .event-time{color:var(--secondary)}
 .event.event-overdue .badge.elapsed-badge{color:var(--accent);border-color:var(--accent);background:var(--accent-soft);display:inline-flex;align-items:center;gap:4px;font-weight:650}
 .event.event-overdue .badge.elapsed-badge::before{content:'';display:block;width:4px;height:4px;background:currentColor}
+
+/* GRVUA email confirmation pages; independent of the planner layout. */
+body.newsletter-action-page{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 12px;box-sizing:border-box;background:#eae9e0;color:#262922;font-family:Arial,Helvetica,sans-serif}
+.newsletter-action-page .newsletter-action-card{width:min(100%,540px);border:1px solid #b4b5aa;background:#f4f3eb;box-sizing:border-box}
+.newsletter-action-page .newsletter-action-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:25px 27px;border-bottom:1px solid #b4b5aa}
+.newsletter-action-header strong{font-size:23px;letter-spacing:1px}.newsletter-action-header span,.newsletter-action-kicker{font:11px/1.45 'Courier New',monospace;letter-spacing:.055em;color:#63675b}
+.newsletter-action-page .newsletter-action-content{padding:32px 27px}
+.newsletter-action-page .newsletter-action-kicker{display:flex;align-items:center;gap:9px;margin:0 0 18px}.newsletter-action-kicker i{width:7px;height:11px;display:inline-block;background:#f23f17}
+.newsletter-action-page h1{font:700 clamp(35px,7vw,52px)/1.02 Arial,Helvetica,sans-serif;letter-spacing:-.045em;margin:0 0 20px;color:#262922;text-transform:none}
+.newsletter-action-page p:not(.newsletter-action-kicker){font:16px/1.6 Arial,Helvetica,sans-serif;color:#41453b;margin:0 0 18px}
+.newsletter-action-page #mail-action-status{font-size:13px;color:#63675b;min-height:0;margin:0 0 14px}.newsletter-action-page #mail-action-status:empty{display:none}
+.newsletter-action-page .newsletter-action-cta{display:inline-flex;align-items:center;gap:16px;justify-content:space-between;background:#f23f17;color:#fff;border:1px solid #f23f17;border-radius:0;padding:13px 0 13px 16px;font:700 12px/1.45 'Courier New',monospace;text-transform:uppercase;transition:background .18s,border-color .18s}
+.newsletter-action-page .newsletter-action-cta span{border-left:1px dashed #fff;padding:0 16px;line-height:20px}.newsletter-action-page .newsletter-action-cta:hover:not(:disabled){background:#262922;border-color:#262922;color:#fff}.newsletter-action-page .newsletter-action-cta[hidden],.newsletter-action-page .newsletter-action-success[hidden]{display:none}
+.newsletter-action-page .newsletter-action-success{width:44px;height:44px;margin:0 0 14px;border:1px solid #70836b;color:#3b6443;display:grid;place-items:center}.newsletter-action-success svg{width:23px}
+.newsletter-action-page .newsletter-action-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px dashed #b4b5aa;padding:19px 27px;font:700 14px/1.5 Arial,Helvetica,sans-serif;color:#262922;background:#f4f3eb;text-transform:none}
+.newsletter-action-footer small{font:13px Arial,Helvetica,sans-serif;color:#63675b}.newsletter-action-footer a{font:12px 'Courier New',monospace;color:#e43c15}

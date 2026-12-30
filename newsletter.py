@@ -124,7 +124,7 @@ def apply_token(kind,token):
             updated=con.execute("UPDATE subscribers SET status='verified' WHERE email=? AND status='pending'",(row[0],)).rowcount
             if not updated:raise ValueError("Invalid or expired link.")
             con.execute("DELETE FROM mail_tokens WHERE email=? AND kind='confirm'",(row[0],))
-            return {"message":"Thank you! Your DeadlinePilot email subscription is confirmed."}
+            return {"message":"Thanks for subscribing."}
         con.execute("UPDATE subscribers SET status='unsubscribed' WHERE email=?",(row[0],))
         con.execute("DELETE FROM mail_tokens WHERE email=?",(row[0],))
         return {"message":"You have unsubscribed. You will not receive further newsletters."}

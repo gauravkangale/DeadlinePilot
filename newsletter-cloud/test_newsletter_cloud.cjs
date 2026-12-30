@@ -12,11 +12,11 @@ post({kind:'subscribe',consent:'yes',email:'demo@example.test'});assert.equal(se
 const url=sent[0].body.match(/https:\/\/script\.google\.com\/macros\/s\/DEMO\/exec\?kind=confirm&token=[a-f0-9.]+/)[0];
 const token=new URL(url).searchParams.get('token'),id=token.split('.')[0];ctx.token=token;
 assert.equal(JSON.parse(props.get('s:'+id)).status,'pending');
-assert(run("doGet({parameter:{kind:'confirm',token}})").html.includes('CONFIRM SUBSCRIPTION'));
+assert(run("doGet({parameter:{kind:'confirm',token}})").html.includes('CONFIRM MY SUBSCRIPTION'));
 assert.equal(JSON.parse(props.get('s:'+id)).status,'pending');
-assert(post({kind:'confirm',token}).html.includes('Thanks for subscribing.'));
+const success=post({kind:'confirm',token}).html;assert(success.includes('Thanks for subscribing.'));assert(success.includes('setTimeout(closeTab,1400)'));
 assert.equal(JSON.parse(props.get('s:'+id)).status,'confirmed');
-assert(post({kind:'confirm',token}).html.includes('Link unavailable'));
+const invalid=post({kind:'confirm',token}).html;assert(invalid.includes('Link unavailable'));assert(!invalid.includes('setTimeout(closeTab'));
 const r=JSON.parse(props.get('s:'+id));
 assert(post({kind:'unsubscribe',token:id+'.'+r.unsubToken}).html.includes('Unsubscribed.'));
 assert.equal(JSON.parse(props.get('s:'+id)).status,'unsubscribed');
