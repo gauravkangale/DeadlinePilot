@@ -260,7 +260,8 @@ function refreshTheme(){const light=document.body.classList.contains('light');$(
  if(!ctx||!grain)return;
  const pointerMedia=matchMedia('(hover:hover) and (pointer:fine)'),motion=matchMedia('(prefers-reduced-motion:reduce)');
  let w=0,h=0,ratio=1,x=0,y=0,visible=false,down=false,frame=0,region=null,trail=[];
- const trailLife=620,trailLimit=280;
+ let tapPulses=[],cursorSize=8,lastDraw=0;
+ const trailLife=620,trailLimit=280,pulseLife=520;
  const patternCanvas=document.createElement('canvas');patternCanvas.width=patternCanvas.height=160;
  const p=patternCanvas.getContext('2d'),data=p.createImageData(160,160);
  let seed=543823;for(let i=0;i<data.data.length;i+=4){seed=(1664525*seed+1013904223)>>>0;const shade=(seed>>>29)&1?255:0;data.data[i]=data.data[i+1]=data.data[i+2]=shade;data.data[i+3]=(seed>>>24)%22;}p.putImageData(data,0,0);
@@ -270,7 +271,7 @@ function refreshTheme(){const light=document.body.classList.contains('light');$(
   paper.width=w;paper.height=h;grain.fillStyle=grain.createPattern(patternCanvas,'repeat');grain.fillRect(0,0,w,h);
  }
  function clear(){ctx.clearRect(0,0,w,h);document.documentElement.classList.remove('drafting-pointer')}
- function stop(){visible=false;region=null;trail=[];if(frame)cancelAnimationFrame(frame);frame=0;clear()}
+ function stop(){visible=false;region=null;trail=[];tapPulses=[];down=false;cursorSize=8;lastDraw=0;if(frame)cancelAnimationFrame(frame);frame=0;clear()}
  function draw(){
   frame=0;ctx.clearRect(0,0,w,h);if(!visible)return;
   const dark=!document.body.classList.contains('light'),accent=dark?'#ff754d':'#e54825',ink=dark?'#e4e3d8':'#34332e';
@@ -289,8 +290,26 @@ function refreshTheme(){const light=document.body.classList.contains('light');$(
    ctx.bezierCurveTo(a.x+(b.x-before.x)*.14,a.y+(b.y-before.y)*.14,b.x-(after.x-a.x)*.14,b.y-(after.y-a.y)*.14,b.x,b.y);ctx.stroke();
   }
   ctx.restore();
-  ctx.fillStyle=accent;const d=down?5:8;ctx.fillRect(Math.round(x-d/2),Math.round(y-d/2),d,d);
-  if(trail.length>1&&now-trail[trail.length-1].t<trailLife)frame=requestAnimationFrame(draw);else if(trail.length>1)trail=trail.slice(-1);
+  // A restrained, expanding ink ripple marks the exact tap point.
+  // The movement trail and normal square pointer are unchanged.
+  tapPulses=tapPulses.filter(tap=>now-tap.t<pulseLife);
+  ctx.save();ctx.strokeStyle=accent;
+  for(const tap of tapPulses){
+   const t=Math.max(0,Math.min(1,(now-tap.t)/pulseLife)),ease=1-Math.pow(1-t,3);
+   const radius=5+21*ease;
+   ctx.lineWidth=1.4;ctx.globalAlpha=.82*Math.pow(1-t,1.5);ctx.beginPath();ctx.arc(tap.x,tap.y,radius,0,Math.PI*2);ctx.stroke();
+   if(t>.12){
+    const second=(t-.12)/.88,secondEase=1-Math.pow(1-second,3);
+    ctx.lineWidth=.8;ctx.globalAlpha=.34*Math.pow(1-second,1.7);ctx.beginPath();ctx.arc(tap.x,tap.y,4+14*secondEase,0,Math.PI*2);ctx.stroke();
+   }
+  }
+  ctx.restore();
+  const delta=lastDraw?Math.min(100,now-lastDraw):16;lastDraw=now;
+  const target=down?5:8;cursorSize+=(target-cursorSize)*(1-Math.exp(-delta/42));
+  ctx.fillStyle=accent;const d=cursorSize;ctx.fillRect(Math.round(x-d/2),Math.round(y-d/2),d,d);
+  const trailActive=trail.length>1&&now-trail[trail.length-1].t<trailLife;
+  if(!trailActive&&trail.length>1)trail=trail.slice(-1);
+  if(trailActive||tapPulses.length||Math.abs(cursorSize-target)>.04)frame=requestAnimationFrame(draw);
  }
  function move(e){
   if(!pointerMedia.matches||motion.matches||e.pointerType==='touch'||e.target.closest('input,select,textarea,[contenteditable],dialog')){stop();return}
@@ -307,7 +326,12 @@ function refreshTheme(){const light=document.body.classList.contains('light');$(
   if(!frame)frame=requestAnimationFrame(draw);
  }
  function redraw(){if(visible&&!frame)frame=requestAnimationFrame(draw)}
- size();addEventListener('resize',()=>{size();redraw()});document.addEventListener('pointermove',move,{passive:true});document.addEventListener('pointerdown',()=>{down=true;redraw()},{passive:true});document.addEventListener('pointerup',()=>{down=false;redraw()},{passive:true});
+ function press(e){
+  if(e.button!==0||!pointerMedia.matches||motion.matches||e.pointerType==='touch'||e.target.closest('input,select,textarea,[contenteditable],dialog'))return;
+  move(e);down=true;tapPulses.push({x:e.clientX,y:e.clientY,t:performance.now()});if(tapPulses.length>5)tapPulses.shift();redraw();
+ }
+ function release(){down=false;redraw()}
+ size();addEventListener('resize',()=>{size();redraw()});document.addEventListener('pointermove',move,{passive:true});document.addEventListener('pointerdown',press,{passive:true});document.addEventListener('pointerup',release,{passive:true});document.addEventListener('pointercancel',release,{passive:true});
  document.documentElement.addEventListener('pointerleave',stop);addEventListener('blur',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  addEventListener('scroll',redraw,{passive:true});motion.addEventListener('change',stop);pointerMedia.addEventListener('change',stop);
  $('theme').addEventListener('click',redraw);
