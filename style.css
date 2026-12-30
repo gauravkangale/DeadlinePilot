@@ -876,3 +876,10 @@ html.theme-reveal-active::view-transition-new(root){animation:none;mix-blend-mod
 html.theme-reveal-active::view-transition-old(root){z-index:1}
 html.theme-reveal-active::view-transition-new(root){z-index:2}
 html.theme-reveal-active::view-transition{pointer-events:none}
+
+
+/* The original cube outline stays fixed while each geometric face
+   independently fades into the brand accent, matching the footer reference. */
+.footer-emblem-faces polygon{fill:var(--accent);stroke:none;opacity:0;pointer-events:all;transition:opacity .5s cubic-bezier(.23,1,.32,1)}
+.footer-emblem-faces polygon:hover{opacity:1}
+.footer-emblem-outline{pointer-events:none}
