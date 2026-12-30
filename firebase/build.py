@@ -14,7 +14,7 @@ assert '<form id="footer-subscribe" autocomplete="on">' in html
 if endpoint:
     if not re.fullmatch(r"https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec", endpoint):
         raise ValueError("Invalid public newsletter endpoint")
-    html = html.replace('<form id="footer-subscribe" autocomplete="on">', f'<form id="footer-subscribe" autocomplete="on" data-newsletter-available="external" action="{endpoint}" method="post" target="_blank"><input type="hidden" name="kind" value="subscribe"><input type="hidden" name="consent" value="yes">')
+    html = html.replace('<form id="footer-subscribe" autocomplete="on">', f'<form id="footer-subscribe" autocomplete="on" data-newsletter-available="external" action="{endpoint}" method="post" target="_blank"><input type="hidden" name="kind" value="subscribe"><input type="hidden" name="consent" value="yes"><input type="text" name="website" class="sr-only" tabindex="-1" aria-hidden="true" autocomplete="off">')
     html = html.replace('<input id="footer-email" type="email"', '<input id="footer-email" name="email" type="email"')
     html = html.replace('Email updates from writtenby.grvua@gmail.com. Confirm by email to subscribe.', 'Notes from Gaurav. Confirm your email to subscribe.')
 else:

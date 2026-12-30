@@ -90,7 +90,7 @@ The hosted release runs on Firebase's no-cost Spark plan. Deploy the restrictive
 
 ### Newsletter
 
-The local Python server includes a double-opt-in newsletter with an HTML confirmation template, owner-only broadcast CLI, and separate subscriber storage. Gmail app-password setup is performed locally by the owner; credentials and subscriber data stay outside Git. The free Firebase static edition disables subscriptions until a secure public mail backend is configured. It does not collect addresses or send email.
+The local Python server includes a double-opt-in newsletter with an HTML confirmation template, owner-only broadcast CLI, and separate subscriber storage. Gmail app-password setup is performed locally by the owner; credentials and subscriber data stay outside Git. The Firebase static edition uses a free Google Apps Script web app for public signup, double opt-in and unsubscribe. A private owner spreadsheet displays subscriber counts by date and offers preview/confirmed broadcast controls. See [newsletter setup](newsletter-cloud/README.md).
 
 See [SECURITY.md](SECURITY.md) for responsible vulnerability reporting.
 
