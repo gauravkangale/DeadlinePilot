@@ -722,20 +722,20 @@ dialog[open]{animation:sketchReveal .26s var(--ease)}
 
 .workspace-import-preview{display:grid;gap:10px;border:1px dashed var(--line-strong);padding:13px}.workspace-import-preview[hidden]{display:none}.workspace-import-preview h3{font:11px var(--mono);text-transform:uppercase;color:var(--text)}.workspace-import-preview p{font:12px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;overflow-wrap:anywhere}.workspace-import-preview>div{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}.workspace-import-preview button{font:10px var(--mono);text-transform:uppercase}
 
-/* Account tile floats in the original heading sheet’s unused space, without reflowing the layout. */
-.account-tile{position:absolute;right:0;top:0;bottom:0;width:39%;display:flex;align-items:center;gap:15px;text-align:left;min-width:0;padding:18px 21px;background:transparent;color:var(--text);border:0;border-left:1px solid var(--line);border-radius:0;isolation:isolate;transition:background .18s ease,color .18s ease;cursor:pointer}
-.account-tile:hover{background:color-mix(in srgb,var(--accent) 5%,transparent)}
-.account-tile:hover .account-avatar{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
-.account-tile:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
-.account-avatar{display:grid;place-items:center;flex:0 0 45px;height:45px;border:1px solid var(--line-strong);background:transparent;border-radius:50%!important;font:600 17px var(--mono);color:var(--text);transition:transform .22s var(--ease),border-color .22s ease,color .22s ease}
-.account-avatar svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round}
-.account-copy{display:flex;flex-direction:column;gap:7px;min-width:0}
-.account-copy small{font:10px var(--mono);color:var(--secondary);letter-spacing:.07em;white-space:nowrap}
-.account-copy strong{font-size:18px;letter-spacing:-.045em;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Compact editorial account tile, within the original heading geometry. */
+.account-tile{position:absolute;right:0;top:0;bottom:0;width:39%;display:flex;align-items:center;gap:13px;text-align:left;min-width:0;padding:18px 17px;background:transparent;color:var(--text);border:0;border-left:1px solid var(--line);border-radius:0;isolation:isolate;transition:background .22s steps(5),color .18s;cursor:pointer}
+.account-tile:hover{background:var(--surface2)}
+.account-tile:focus-visible{outline:1px solid var(--accent);outline-offset:-3px}
+.account-avatar{display:grid;place-items:center;flex:0 0 35px;height:35px;border:1px solid var(--line);background:transparent;font:600 15px var(--mono);color:var(--text);transition:border-color .22s,color .22s}
+.account-avatar svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.35;stroke-linecap:round}
+.account-copy{display:flex;flex-direction:column;gap:6px;min-width:0}
+.account-copy small{font:10px var(--mono);color:var(--muted);letter-spacing:.05em;white-space:nowrap}
+.account-copy strong{font-size:15px;letter-spacing:-.025em;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .account-copy>span:empty{display:none}
 .account-copy>span{font-size:11px;color:var(--secondary);text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
-.account-arrow{font:17px var(--mono);color:var(--accent);margin-left:auto;align-self:center;transition:transform .18s ease}
-.account-tile:hover .account-arrow{transform:translate(2px,-2px)}
+.account-arrow{font:18px var(--mono);display:grid;place-items:center;flex:none;width:30px;height:35px;border-left:1px dashed var(--line);color:var(--accent);margin-left:auto;align-self:center;transition:color .18s,background .22s steps(5)}
+.account-tile:hover .account-avatar{border-color:var(--accent);color:var(--accent)}
+.account-tile:hover .account-arrow{background:var(--accent);color:var(--on-accent)}
 .account-tile.is-connected .account-avatar{background:var(--text);color:var(--surface);border-color:var(--text)}
 .account-tile.is-connected .account-copy small{color:var(--accent)}
 body.account-locked .overview,body.account-locked .layout{pointer-events:none}

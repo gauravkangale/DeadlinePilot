@@ -484,7 +484,11 @@ async function routeTransition(change,after=null,destination='WORKSPACE'){
  };
  try{await animate(true);change();await animate(false)}finally{for(const node of [routeCurtain,...routeCurtain.querySelectorAll('*')])for(const a of node.getAnimations())a.cancel();routeCurtain.hidden=true;routeBusy=false;after?.()}
 }
-for(const b of document.querySelectorAll('[data-footer-view]'))b.addEventListener('click',()=>routeTransition(()=>{setView(b.dataset.footerView);window.scrollTo({top:0,behavior:'instant'})},null,b.classList.contains('footer-cta')?'OPEN WORKSPACE':b.textContent.trim().toUpperCase()));
+// Keep the original four-pane motion visible. A native modal sits above the curtain,
+ // so ask for sign-in only after the reveal, not while the sheets are moving.
+for(const b of document.querySelectorAll('[data-footer-view]'))b.addEventListener('click',()=>{
+ routeTransition(()=>{if(accountReady&&accountUser)setView(b.dataset.footerView);window.scrollTo({top:0,behavior:'instant'})},()=>{if(!accountReady||!accountUser)openAccount()},b.classList.contains('footer-cta')?'OPEN WORKSPACE':b.textContent.trim().toUpperCase());
+});
 $('footer-workspace').addEventListener('click',()=>routeTransition(()=>{},openWorkspace));
 // Activate external links when the sheet has closed, not after exposing the old page.
 const replayingFooterLinks=new WeakSet();
@@ -523,7 +527,9 @@ function openAccount(message=''){accountText(message);if(!accountDialog.open)acc
 function setLock(locked){
  document.body.classList.toggle('account-locked',locked);
  for(const id of ['account-overview','account-layout'])$(id).inert=locked;
- for(const b of document.querySelectorAll('nav [data-view]'))b.disabled=locked;
+ // Navigation remains interactive so its original label-roll and hover work.
+ // setView() still requires the verified account before exposing a view.
+ for(const b of document.querySelectorAll('nav [data-view]'))b.disabled=false;
  $('new-event').disabled=locked;
 }
 function clearAccount(){
