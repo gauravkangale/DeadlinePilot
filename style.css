@@ -1059,3 +1059,28 @@ body.newsletter-action-page{margin:0;min-height:100vh;display:grid;place-items:c
 @media(max-width:420px){.pilot-wave{width:100px;flex-basis:100px}.pilot-listening{gap:9px}}
 
 .pilot-consent-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pilot-consent-actions button{font:11px var(--mono);min-height:36px;padding:7px 12px}.pilot-consent-actions .primary{color:var(--on-accent)}
+
+/* Compact conversation: top-aligned messages, single inline composer. */
+#pilot-dialog[open]{grid-template-rows:auto minmax(0,1fr) auto}
+.pilot-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:4px 15px;border-bottom:1px solid var(--line)}
+.pilot-topbar .pilot-source{padding:0;flex:1;border:0;min-width:0;gap:7px}
+.pilot-topbar .pilot-source button{white-space:nowrap}
+#pilot-close{width:36px;height:36px;min-width:36px;display:grid;place-items:center;border:1px solid var(--line);padding:7px;margin:0}
+#pilot-messages{padding:14px 20px 18px;justify-content:flex-start;gap:12px}
+.pilot-message{flex-shrink:0;padding:11px 14px;max-width:90%}
+#pilot-form{padding:8px 14px 9px;gap:4px}
+.pilot-input-shell{display:flex;align-items:flex-end;gap:4px;border:1px solid var(--line-strong);background:var(--input);padding:5px;min-width:0;transition:border-color .15s}
+.pilot-input-shell:focus-within{border-color:var(--accent)}
+#pilot-question{border:0;outline:none;min-height:40px;max-height:112px;resize:none;padding:10px 8px;width:100%;flex:1;min-width:0;field-sizing:content;background:transparent;line-height:1.35;scrollbar-width:thin}
+#pilot-question:focus{outline:none}
+.pilot-composer{flex:none;align-items:center;gap:3px}
+.pilot-composer button,#pilot-send{display:grid;place-items:center;min-width:36px;width:36px;height:36px;min-height:36px;padding:7px;margin:0;border:0;flex:none}
+.pilot-composer svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pilot-composer .pilot-tool{background:transparent;color:var(--text)}
+.pilot-composer .pilot-tool:hover:not(:disabled){background:var(--surface2)}
+.pilot-composer .pilot-tool:disabled{opacity:.35}
+#pilot-mic[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.pilot-meta{font-size:9px;line-height:1.35;gap:6px;flex-wrap:nowrap}
+.pilot-listening{padding:4px 8px;min-height:30px;gap:8px}
+.pilot-wave{height:24px}
+@media(max-width:420px){.pilot-topbar{padding:3px 8px}.pilot-topbar .pilot-source{font-size:9px}.pilot-topbar .pilot-source button{font-size:9px;padding:4px}.pilot-composer button,#pilot-send{width:34px;min-width:34px;height:36px;padding:6px}#pilot-messages{padding:12px 10px}#pilot-form{padding:6px 8px}.pilot-meta{font-size:8px}}
