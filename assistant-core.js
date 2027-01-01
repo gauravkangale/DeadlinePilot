@@ -1,20 +1,36 @@
 (function(root){
  'use strict';
- const ignored=new Set('when what where which is are was my the a an next upcoming schedule show tell me find give information about do i have any on for of with at please this today tomorrow week date time link deadline deadlines event events'.split(' '));
+ const ignored=new Set('when what where which is are was my the a an next upcoming schedule show tell me find give information about do i have any on for of with at please this today tomorrow week date time link deadline deadlines event events timing timings scheduled happen happens happening start starts starting end ends ending its it that one does will be held can could would you us get know details exact about how long duration'.split(' '));
  const words=s=>String(s).toLowerCase().match(/[a-z0-9]+/g)||[];
  const categories={hackathons:'hackathon',hackmas:'hackathon',competitions:'competition',meetings:'meeting',interviews:'interview',workshops:'workshop'};
- const normalize=s=>words(s).map(w=>categories[w]||w);
+ const normalize=s=>words(String(s).replace(/hack[ -]?mas/gi,'hackathon')).map(w=>categories[w]||w);
  function search(query,records,now=new Date()){
   const q=normalize(query), tokens=q.filter(w=>!ignored.has(w));
   const today=/\btoday\b/i.test(query), tomorrow=/\btomorrow\b/i.test(query), week=/\b(?:this|next) week\b/i.test(query);
   const start=new Date(now);start.setHours(0,0,0,0);
   if(tomorrow)start.setDate(start.getDate()+1);
+  if(/\bnext week\b/i.test(query)){start.setDate(start.getDate()+((8-start.getDay())%7||7))}else if(/\bthis week\b/i.test(query)){start.setDate(start.getDate()-((start.getDay()+6)%7))}
   const end=new Date(start);end.setDate(end.getDate()+(week?7:1));
   let list=records.filter(e=>e.status==='active'&&Number.isFinite(+new Date(e.date)));
   if(today||tomorrow||week)list=list.filter(e=>+new Date(e.date)>=+start&&+new Date(e.date)<+end);
   else list=list.filter(e=>+new Date(e.end||e.date)>=+now);
   const scored=list.map(e=>{const hay=normalize([e.title,e.category,e.location].join(' '));return {e,score:tokens.reduce((n,w)=>n+(hay.some(x=>x===w||x.startsWith(w)&&w.length>=5)?1:0),0)}});
   return scored.filter(x=>!tokens.length||x.score>0).sort((a,b)=>b.score-a.score||+new Date(a.e.date)-+new Date(b.e.date)).map(x=>x.e).slice(0,8);
+ }
+ function resolve(query,records,previous=[],now=new Date()){
+  const q=String(query).trim(), tokens=normalize(q).filter(w=>!ignored.has(w));
+  if(/^(?:hi|hello|hey|good morning|good afternoon|good evening)[! .?]*$/i.test(q))return {kind:'greeting',message:'Hello! What would you like to know about your schedule?'};
+  if(/^(?:thanks|thank you|okay|ok|got it|understood)[! .?]*$/i.test(q))return {kind:'greeting',message:'You’re welcome. Let me know if you need anything else about your schedule.'};
+  const follow=/\b(?:timings?|time|when|where|link|date|details|start|end|how long|it|that|one|duration)\b/i.test(q)&&!tokens.length&&!/\b(today|tomorrow|week|next|upcoming|schedule|events|deadlines)\b/i.test(q);
+  if(follow){
+   const matches=previous.map(id=>records.find(e=>e.id===id&&e.status==='active')).filter(Boolean);
+   if(matches.length===1)return {kind:'matches',matches};
+   if(matches.length>1)return {kind:'clarify',message:'Which event do you mean? '+matches.map(e=>e.title).join('; ')+'.'};
+   return {kind:'clarify',message:'Which event are you asking about? Tell me its name or category.'};
+  }
+  if(/\b(?:first|next)\b/i.test(q)&&tokens.length===0&&!/\bweek\b/i.test(q)){const matches=search(q,records,now).slice(0,1);return {kind:'matches',matches}}
+  const matches=search(q,records,now);
+  return {kind:'matches',matches:/\bnext\b/i.test(q)&&!(/\bweek\b/i.test(q))?matches.slice(0,1):matches};
  }
  function conflicts(records,now=new Date()){
   const active=records.filter(e=>e.status==='active'&&e.end&&+new Date(e.end)>+now).sort((a,b)=>+new Date(a.date)-+new Date(b.date));
@@ -45,6 +61,6 @@
   for(let i=1;i<points.length-1;i++){const a=points[i],b=points[i+1];d+=' Q'+a[0].toFixed(2)+' '+a[1].toFixed(2)+' '+((a[0]+b[0])/2).toFixed(2)+' '+((a[1]+b[1])/2).toFixed(2)}
   return d+' L160 16';
  }
- const core={search,conflicts,draft,isCapture,wavePath,flatWave};
+ const core={search,resolve,conflicts,draft,isCapture,wavePath,flatWave};
  if(typeof module!=='undefined'&&module.exports)module.exports=core;else root.DeadlinePilotAssistantCore=core;
 })(globalThis);

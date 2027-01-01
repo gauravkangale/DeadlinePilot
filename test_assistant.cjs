@@ -19,3 +19,12 @@ assert.equal(core.wavePath(samples,false),core.flatWave);
 assert.notEqual(core.wavePath(samples,true),core.flatWave);
 assert.ok(core.wavePath(samples,true).includes(' Q'));
 console.log('4 actual audio waveform path checks passed');
+
+assert.equal(core.resolve('hello',events,[],now).kind,'greeting');
+assert.equal(core.resolve('what is the timing',events,[],now).kind,'clarify');
+assert.deepEqual(core.resolve('what is the timing',events,['a'],now).matches.map(e=>e.id),['a']);
+assert.equal(core.resolve('what is the timing',events,['a','b'],now).kind,'clarify');
+assert.deepEqual(core.resolve('when is my next hackathon',events,[],now).matches.map(e=>e.id),['a']);
+assert.deepEqual(core.resolve('what is the link?',events,['b'],now).matches.map(e=>e.id),['b']);
+assert.deepEqual(core.resolve('when is Fly Hack-mas?',events,[],now).matches.map(e=>e.id),['a']);
+console.log('7 follow-up and greeting checks passed');
