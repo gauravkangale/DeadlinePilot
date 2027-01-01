@@ -19,8 +19,8 @@
  }
  function resolve(query,records,previous=[],now=new Date()){
   const q=String(query).trim(), tokens=normalize(q).filter(w=>!ignored.has(w));
-  if(/^(?:hi|hello|hey|good morning|good afternoon|good evening)[! .?]*$/i.test(q))return {kind:'greeting',message:'Hello! What would you like to know about your schedule?'};
-  if(/^(?:thanks|thank you|okay|ok|got it|understood)[! .?]*$/i.test(q))return {kind:'greeting',message:'You’re welcome. Let me know if you need anything else about your schedule.'};
+  if(/^(?:hi|hello|hey|good morning|good afternoon|good evening)[! .?]*$/i.test(q))return {kind:'greeting',message:'Hello! Ask me anything, or we can look at your schedule.'};
+  if(/^(?:thanks|thank you|okay|ok|got it|understood)[! .?]*$/i.test(q))return {kind:'greeting',message:'You’re welcome. Let me know if you need anything else.'};
   const follow=/\b(?:timings?|time|when|where|link|date|details|start|end|how long|it|that|one|duration)\b/i.test(q)&&!tokens.length&&!/\b(today|tomorrow|week|next|upcoming|schedule|events|deadlines)\b/i.test(q);
   if(follow){
    const matches=previous.map(id=>records.find(e=>e.id===id&&e.status==='active')).filter(Boolean);
@@ -50,6 +50,19 @@
   return title?{title,date:date.toISOString(),link}:null;
  }
  const isCapture=q=>/^(?:please\s+)?(?:add|schedule|create|remind me|save|extract)\b/i.test(q);
+ function route(query,records=[],previous=[],lastRoute=''){
+  const q=String(query).trim();
+  if(/^(?:hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you|okay|ok|got it|understood)[! .?]*$/i.test(q))return 'greeting';
+  if(/^(?:what(?:'s| is)|define|explain)\s+(?:a|an|the meaning of)\b/i.test(q))return 'general';
+  if(/^(?:please\s+)?(?:schedule|remind me|save|extract)\b/i.test(q)||/^(?:please\s+)?add\b/i.test(q)&&!/^(?:please\s+)?add\s+\d/i.test(q)||/^(?:please\s+)?create\s+(?:an?\s+)?(?:event|meeting|reminder|deadline|appointment)\b/i.test(q))return 'schedule';
+  if(/\b(?:my|our)\s+(?:next\s+|upcoming\s+)?(?:schedule|agenda|calendar|event|events|deadline|deadlines|hackathon|hackathons|meeting|meetings|interview|workshop|appointment|task|tasks)\b/i.test(q)||/\b(?:schedule|calendar|agenda)\s+(?:today|tomorrow|this week|next week)\b/i.test(q)||/^(?:any\s+)?(?:schedule\s+)?(?:conflicts?|overlaps?|clashes?)\??$/i.test(q)||/^(?:today|tomorrow|this week|next week|next event|next hackathon)\??$/i.test(q)||/\bwhat(?:'s| is)\s+(?:on|coming up)\s+(?:my |the )?(?:schedule|agenda|calendar)\b/i.test(q)||/\bdo i have\b/i.test(q))return 'schedule';
+  const asksTiming=/\b(?:when|where|time|timing|date|link|venue|start|end|duration|how long)\b/i.test(q);
+  if(asksTiming&&(/\b(?:hackathon|hack-mas|meeting|interview|workshop|deadline|event|appointment)\b/i.test(q)&&!/\b(?:history|invented|first ever|founded|definition)\b/i.test(q)))return 'schedule';
+  const qwords=normalize(q).filter(w=>!ignored.has(w));
+  if(asksTiming&&previous.length&&lastRoute==='schedule'&&!qwords.length)return 'schedule';
+  if(asksTiming&&records.some(e=>{const title=normalize(e.title).filter(w=>!ignored.has(w)&&w.length>2);return title.length&&title.every(w=>normalize(q).includes(w))}))return 'schedule';
+  return 'general';
+ }
  const flatWave='M0 16 L160 16';
  function wavePath(samples,speaking){
   if(!speaking||!samples?.length)return flatWave;
@@ -61,6 +74,6 @@
   for(let i=1;i<points.length-1;i++){const a=points[i],b=points[i+1];d+=' Q'+a[0].toFixed(2)+' '+a[1].toFixed(2)+' '+((a[0]+b[0])/2).toFixed(2)+' '+((a[1]+b[1])/2).toFixed(2)}
   return d+' L160 16';
  }
- const core={search,resolve,conflicts,draft,isCapture,wavePath,flatWave};
+ const core={search,resolve,conflicts,draft,isCapture,route,wavePath,flatWave};
  if(typeof module!=='undefined'&&module.exports)module.exports=core;else root.DeadlinePilotAssistantCore=core;
 })(globalThis);

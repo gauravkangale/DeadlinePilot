@@ -1057,3 +1057,5 @@ body.newsletter-action-page{margin:0;min-height:100vh;display:grid;place-items:c
 .pilot-listening{gap:16px;min-height:46px}
 .pilot-listening.speaking{border-color:var(--accent)}
 @media(max-width:420px){.pilot-wave{width:100px;flex-basis:100px}.pilot-listening{gap:9px}}
+
+.pilot-consent-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pilot-consent-actions button{font:11px var(--mono);min-height:36px;padding:7px 12px}.pilot-consent-actions .primary{color:var(--on-accent)}

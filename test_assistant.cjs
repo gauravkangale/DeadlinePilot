@@ -28,3 +28,16 @@ assert.deepEqual(core.resolve('when is my next hackathon',events,[],now).matches
 assert.deepEqual(core.resolve('what is the link?',events,['b'],now).matches.map(e=>e.id),['b']);
 assert.deepEqual(core.resolve('when is Fly Hack-mas?',events,[],now).matches.map(e=>e.id),['a']);
 console.log('7 follow-up and greeting checks passed');
+
+assert.equal(core.route('what is the name of uk president',[],[]),'general');
+assert.equal(core.route('what is a hackathon?',events,[]),'general');
+assert.equal(core.route('explain Rust ownership',events,[]),'general');
+assert.equal(core.route('what is the timing',events,['a'],'schedule'),'schedule');
+assert.equal(core.route('what is the timing',events,[],'general'),'general');
+assert.equal(core.route('When is my hackathon?',events,[]),'schedule');
+assert.equal(core.route('What is on my schedule tomorrow?',events,[]),'schedule');
+assert.equal(core.route('create a poem',events,[]),'general');
+assert.equal(core.route('Any schedule conflicts?',events,[]),'schedule');
+console.log('9 general versus schedule intent checks passed');
+
+assert.equal(core.route('add 2 and 2',events,[]),'general');
