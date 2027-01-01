@@ -1048,33 +1048,12 @@ body.newsletter-action-page{margin:0;min-height:100vh;display:grid;place-items:c
 @media(max-height:600px){#pilot-dialog .dialog-head{padding-top:10px;padding-bottom:10px}#pilot-dialog .dialog-head h2{font-size:23px}.pilot-source{padding-top:4px;padding-bottom:4px}.pilot-prompts{padding-top:4px;padding-bottom:4px}#pilot-form{padding-top:7px;padding-bottom:8px;gap:5px}}
 @media(prefers-reduced-motion:reduce){#pilot-dialog[open]{animation:none}.pilot-wave i{animation:none;height:12px}.pilot-listening.speaking .pilot-wave i:nth-child(even){height:20px}}
 
-/* True split view: reflow the agenda into the remaining half only while open. */
-@media(min-width:901px){
- body.pilot-docked{overflow-x:hidden}
- body.pilot-docked .topbar,body.pilot-docked .app{margin-left:50vw;width:auto;min-width:0}
- body.pilot-docked .topbar-inner{height:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0;padding:0}
- body.pilot-docked .topbar nav{grid-column:1/-1;grid-row:2;border-top:1px solid var(--line)}
- body.pilot-docked .topbar nav .nav{min-width:0;flex:1;justify-content:flex-start;min-height:43px;padding:9px 7px;font-size:10px}
- body.pilot-docked .top-actions{grid-column:2;grid-row:1}
- body.pilot-docked .brand{min-height:46px;padding:0 11px;font-size:17px}
- body.pilot-docked .top-clock,body.pilot-docked .local-label span:not(.workspace-status){display:none}
- body.pilot-docked .page-heading{grid-template-columns:minmax(0,1fr) auto;min-height:92px}
- body.pilot-docked .heading-sheet{padding:15px}
- body.pilot-docked .page-heading h1{font-size:clamp(30px,3.6vw,52px)}
- body.pilot-docked .heading-meta{grid-row:2;grid-column:1/-1;border-left:0;border-top:1px dashed var(--line);padding:9px 15px;display:flex;flex-direction:row;align-items:center;gap:10px;justify-content:space-between}
- body.pilot-docked .heading-meta .pilot-open{margin:0}
- body.pilot-docked #new-event{grid-column:2;grid-row:1;min-width:104px;padding:13px 10px}
- body.pilot-docked .overview{grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
- body.pilot-docked .metric-card{min-height:90px;padding:13px}
- body.pilot-docked .metric-card:nth-child(-n+2){border-bottom:1px solid var(--line)}
- body.pilot-docked .metric-card:nth-child(2){border-right:0}
- body.pilot-docked .metric-value{font-size:38px}
- body.pilot-docked .layout{grid-template-columns:minmax(0,1fr);gap:0}
- body.pilot-docked .workspace-panel{grid-column:1;grid-row:1;min-height:390px}
- body.pilot-docked .quick-panel{grid-column:1;grid-row:2;border-right:0;border-top:1px solid var(--line);position:static}
- body.pilot-docked .quick-panel form{grid-template-columns:1fr 1fr}
- body.pilot-docked .panel-head,body.pilot-docked .week-board,body.pilot-docked .toolbar,body.pilot-docked .agenda{padding-left:13px;padding-right:13px}
- body.pilot-docked .week-day .day-number{font-size:20px}
- body.pilot-docked .week-day .day-load{font-size:9px}
- body.pilot-docked .footer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
+
+/* Overlay only: the dashboard keeps all original dimensions and proportions. */
+#pilot-dialog[open]{box-shadow:14px 0 46px #0003}
+.pilot-wave{width:160px;height:32px;flex:0 0 160px;display:block;overflow:visible;stroke-width:1.5}
+.pilot-wave-baseline{stroke:currentColor;opacity:.16;stroke-dasharray:2 3}
+#pilot-wave-path{stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.pilot-listening{gap:16px;min-height:46px}
+.pilot-listening.speaking{border-color:var(--accent)}
+@media(max-width:420px){.pilot-wave{width:100px;flex-basis:100px}.pilot-listening{gap:9px}}

@@ -34,6 +34,17 @@
   return title?{title,date:date.toISOString(),link}:null;
  }
  const isCapture=q=>/^(?:please\s+)?(?:add|schedule|create|remind me|save|extract)\b/i.test(q);
- const core={search,conflicts,draft,isCapture};
+ const flatWave='M0 16 L160 16';
+ function wavePath(samples,speaking){
+  if(!speaking||!samples?.length)return flatWave;
+  const rms=Math.sqrt(Array.from(samples,x=>Number.isFinite(x)?x*x:0).reduce((a,b)=>a+b,0)/samples.length);
+  if(rms<0.012)return flatWave;
+  const points=[];
+  for(let i=0;i<=48;i++){const x=160*i/48, sample=samples[Math.floor(i*(samples.length-1)/48)]||0;const taper=Math.sin(Math.PI*i/48);points.push([x,16-Math.max(-1,Math.min(1,sample*3.5))*13*taper])}
+  let d='M0 16';
+  for(let i=1;i<points.length-1;i++){const a=points[i],b=points[i+1];d+=' Q'+a[0].toFixed(2)+' '+a[1].toFixed(2)+' '+((a[0]+b[0])/2).toFixed(2)+' '+((a[1]+b[1])/2).toFixed(2)}
+  return d+' L160 16';
+ }
+ const core={search,conflicts,draft,isCapture,wavePath,flatWave};
  if(typeof module!=='undefined'&&module.exports)module.exports=core;else root.DeadlinePilotAssistantCore=core;
 })(globalThis);
