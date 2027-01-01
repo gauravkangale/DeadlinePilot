@@ -1,0 +1,39 @@
+(function(root){
+ 'use strict';
+ const ignored=new Set('when what where which is are was my the a an next upcoming schedule show tell me find give information about do i have any on for of with at please this today tomorrow week date time link deadline deadlines event events'.split(' '));
+ const words=s=>String(s).toLowerCase().match(/[a-z0-9]+/g)||[];
+ const categories={hackathons:'hackathon',hackmas:'hackathon',competitions:'competition',meetings:'meeting',interviews:'interview',workshops:'workshop'};
+ const normalize=s=>words(s).map(w=>categories[w]||w);
+ function search(query,records,now=new Date()){
+  const q=normalize(query), tokens=q.filter(w=>!ignored.has(w));
+  const today=/\btoday\b/i.test(query), tomorrow=/\btomorrow\b/i.test(query), week=/\b(?:this|next) week\b/i.test(query);
+  const start=new Date(now);start.setHours(0,0,0,0);
+  if(tomorrow)start.setDate(start.getDate()+1);
+  const end=new Date(start);end.setDate(end.getDate()+(week?7:1));
+  let list=records.filter(e=>e.status==='active'&&Number.isFinite(+new Date(e.date)));
+  if(today||tomorrow||week)list=list.filter(e=>+new Date(e.date)>=+start&&+new Date(e.date)<+end);
+  else list=list.filter(e=>+new Date(e.end||e.date)>=+now);
+  const scored=list.map(e=>{const hay=normalize([e.title,e.category,e.location].join(' '));return {e,score:tokens.reduce((n,w)=>n+(hay.some(x=>x===w||x.startsWith(w)&&w.length>=5)?1:0),0)}});
+  return scored.filter(x=>!tokens.length||x.score>0).sort((a,b)=>b.score-a.score||+new Date(a.e.date)-+new Date(b.e.date)).map(x=>x.e).slice(0,8);
+ }
+ function conflicts(records,now=new Date()){
+  const active=records.filter(e=>e.status==='active'&&e.end&&+new Date(e.end)>+now).sort((a,b)=>+new Date(a.date)-+new Date(b.date));
+  const found=[];for(let i=0;i<active.length;i++)for(let j=i+1;j<active.length&&+new Date(active[j].date)<+new Date(active[i].end);j++){if(+new Date(active[j].end)>+new Date(active[i].date))found.push([active[i],active[j]]);if(found.length>=8)return found}return found;
+ }
+ function draft(query,now=new Date()){
+  const source=String(query).trim(), relative=source.match(/\b(today|tomorrow)\b/i), iso=source.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  const dateWord=source.match(/\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)||source.match(/\bat\s+(\d{1,2}):(\d{2})\b/i);
+  if(!dateWord||(!relative&&!iso))return null;
+  const date=new Date(now), hour=Number(dateWord[1]),minute=Number(dateWord[2]||0),period=dateWord[3]?.toLowerCase();
+  if(minute>59||period&&(hour<1||hour>12)||!period&&hour>23)return null;
+  if(relative){date.setHours(0,0,0,0);if(relative[1].toLowerCase()==='tomorrow')date.setDate(date.getDate()+1)}
+  else{date.setFullYear(Number(iso[1]),Number(iso[2])-1,Number(iso[3]));if(date.getFullYear()!==Number(iso[1])||date.getMonth()!==Number(iso[2])-1||date.getDate()!==Number(iso[3]))return null}
+  date.setHours(period?hour%12+(period==='pm'?12:0):hour,minute,0,0);
+  const title=source.replace(/^(?:please\s+)?(?:add|schedule|create|remind me (?:about|of)|save)\s+/i,'').replace(relative?.[0]||iso[0],'').replace(dateWord[0],'').replace(/\b(?:on|at)\s*$/i,'').replace(/https?:\/\/\S+/g,'').trim().slice(0,100);
+  const link=source.match(/https?:\/\/[^\s<>"']+/)?.[0]||'';
+  return title?{title,date:date.toISOString(),link}:null;
+ }
+ const isCapture=q=>/^(?:please\s+)?(?:add|schedule|create|remind me|save|extract)\b/i.test(q);
+ const core={search,conflicts,draft,isCapture};
+ if(typeof module!=='undefined'&&module.exports)module.exports=core;else root.DeadlinePilotAssistantCore=core;
+})(globalThis);

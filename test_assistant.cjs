@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict');
+const core=require('./assistant-core.js');
+const now=new Date('2027-01-01T20:00:00+05:30');
+const events=[{id:'a',title:'Fly.io Hack-mas',category:'Hackathon',date:'2027-01-02T07:59:00Z',status:'active'},{id:'b',title:'Cloud workshop',date:'2027-01-02T09:00:00Z',end:'2027-01-02T10:00:00Z',status:'active'},{id:'c',title:'Study meeting',date:'2027-01-02T09:30:00Z',end:'2027-01-02T11:00:00Z',status:'active'},{id:'d',title:'Past hackathon',date:'2026-12-31T09:00:00Z',status:'active'},{id:'e',title:'Complete hackathon',date:'2027-01-03T09:00:00Z',status:'completed'}];
+assert.deepEqual(core.search('When is my next hackathon?',events,now).map(x=>x.id),['a']);
+assert.deepEqual(core.search('What is on my schedule tomorrow?',events,now).map(x=>x.id),['a','b','c']);
+assert.equal(core.search('interview',events,now).length,0);
+assert.deepEqual(core.conflicts(events,now).map(p=>p.map(x=>x.id)),[['b','c']]);
+const d=core.draft('Add project review tomorrow at 6 pm https://example.com',now);
+assert.equal(d.title,'project review'); assert.equal(new Date(d.date).getHours(),18);assert.equal(d.link,'https://example.com');
+assert.equal(core.draft('add project review tomorrow',now),null);
+assert.equal(core.draft('add project review 2027-02-31 at 8 pm',now),null);
+assert.equal(core.draft('add project review tomorrow at 28:00',now),null);
+console.log('9 assistant local checks passed');

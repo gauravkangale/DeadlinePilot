@@ -4,6 +4,7 @@ from pathlib import Path
 import json, time, os, threading
 from collections import deque
 from agent import plan, dt, connector_summary
+from assistant_api import respond as assistant_respond, validate as assistant_validate
 from newsletter import subscribe, apply_token
 from account_store import verify_identity, load_events, save_events, load_migration, finish_migration, AuthError, AuthUnavailable, RevisionConflict, MAX_BYTES
 
@@ -48,7 +49,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         allowed = {"/":("index.html","text/html; charset=utf-8"), "/app.js":("app.js","text/javascript; charset=utf-8"),
-                   "/style.css":("style.css","text/css; charset=utf-8"), "/contact-pixel-mask.svg":("contact-pixel-mask.svg","image/svg+xml"), "/auth-client.bundle.js":("auth-client.bundle.js","text/javascript; charset=utf-8")}
+                   "/style.css":("style.css","text/css; charset=utf-8"), "/assistant-core.js":("assistant-core.js","text/javascript; charset=utf-8"), "/assistant.js":("assistant.js","text/javascript; charset=utf-8"), "/contact-pixel-mask.svg":("contact-pixel-mask.svg","image/svg+xml"), "/auth-client.bundle.js":("auth-client.bundle.js","text/javascript; charset=utf-8")}
         if self.path == "/newsletter":
             data=(ROOT/"newsletter-action.html").read_bytes();self.response_headers(200,"text/html; charset=utf-8",len(data));self.wfile.write(data);return
         if self.path == "/newsletter-action.js":
@@ -123,7 +124,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path in ("/api/newsletter/subscribe","/api/newsletter/action"):
             return self.newsletter_route()
-        if self.path not in ("/api/plan", "/api/explain"):
+        if self.path not in ("/api/plan", "/api/explain", "/api/assistant"):
             return self.respond(404, {"error":"Not found"})
         if self.headers.get("Content-Type","").split(";")[0] != "application/json":
             return self.respond(415, {"error":"JSON required"})
@@ -134,6 +135,12 @@ class Handler(BaseHTTPRequestHandler):
             if not 1 <= length <= REQUEST_LIMIT:
                 return self.respond(413, {"error":"Request too large or empty"})
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/assistant":
+                assistant_validate(payload)
+                if os.environ.get("DP_ASSISTANT_CONNECTOR")!="1": return self.respond(503, {"error":"AI runs on the Fly Sprite preview."})
+                if not allow_explanation(): return self.respond(429, {"error":"Free AI usage limit reached."})
+                try: return self.respond(200,assistant_respond(payload))
+                except Exception: return self.respond(503, {"error":"Connector unavailable. Local schedule remains available."})
             result = compute(payload)
         except (KeyError, TypeError, ValueError, OverflowError, AttributeError):
             return self.respond(400, {"error":"Check task names, dates, hours and priorities. Use unique names."})

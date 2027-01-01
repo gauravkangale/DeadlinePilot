@@ -806,7 +806,7 @@ function setLock(locked){
 function clearAccount(){
  accountEpoch++;accountReady=false;guestReady=false;guestRaw=null;accountSaving=false;accountRevision=0;events=[];generation++;
  setLock(true);closeToast();$('toast-message').textContent='';$('undo').onclick=null;highlightId=null;hideTimeWheel();$('tl-tip')?.replaceChildren();
- for(const dialog of [$('workspace-dialog'),$('event-dialog'),signoutConfirm])if(dialog.open)dialog.close();
+ for(const dialog of [$('workspace-dialog'),$('event-dialog'),$('pilot-dialog'),signoutConfirm])if(dialog?.open)dialog.close();
  clearBackupPreview();refreshWorkspaceStats();$('event-dialog-details').replaceChildren();$('event-dialog-actions').replaceChildren();$('event-dialog-title').textContent='';$('event-dialog-category').textContent='';
  $('blocks').replaceChildren();$('conflicts').replaceChildren();for(const key of ['allocated','missing','capacity'])$(key).textContent='0';
  $('state').textContent='Locked';$('search').value='';resetForm();

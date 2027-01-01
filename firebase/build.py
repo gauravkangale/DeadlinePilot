@@ -34,4 +34,6 @@ shutil.copyfile(root / "auth-client.bundle.js", out / "auth-client.bundle.js")
 shutil.copyfile(root / "contact-pixel-mask.svg", out / "contact-pixel-mask.svg")
 for asset in ("legacy-backup.html", "legacy-backup.js"):
     shutil.copyfile(root / "firebase" / asset, out / asset)
-print("Firebase static build generated (8 files).")
+for asset in ("assistant-core.js", "assistant.js"):
+    shutil.copyfile(root / asset, out / asset)
+print("Firebase static build generated.")
